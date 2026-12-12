@@ -1,0 +1,62 @@
+import {
+  ElAlert,
+  ElButton,
+  ElCheckbox,
+  ElContainer,
+  ElDialog,
+  ElDropdown,
+  ElDropdownItem,
+  ElDropdownMenu,
+  ElEmpty,
+  ElForm,
+  ElFormItem,
+  ElHeader,
+  ElIcon,
+  ElInput,
+  ElInputNumber,
+  ElLoading,
+  ElMain,
+  ElOption,
+  ElOptionGroup,
+  ElPagination,
+  ElRadio,
+  ElRadioButton,
+  ElRadioGroup,
+  ElSelect,
+  ElSwitch,
+  ElTag,
+} from "element-plus";
+
+// Centralize the component boundary while retaining explicit service imports
+// (ElMessage / ElMessageBox) in the components that use them.
+export function installElementPlus(app) {
+  for (const component of [
+    ElAlert,
+    ElButton,
+    ElCheckbox,
+    ElContainer,
+    ElDialog,
+    ElDropdown,
+    ElDropdownItem,
+    ElDropdownMenu,
+    ElEmpty,
+    ElForm,
+    ElFormItem,
+    ElHeader,
+    ElIcon,
+    ElInput,
+    ElInputNumber,
+    ElMain,
+    ElOption,
+    ElOptionGroup,
+    ElPagination,
+    ElRadio,
+    ElRadioButton,
+    ElRadioGroup,
+    ElSelect,
+    ElSwitch,
+    ElTag,
+  ])
+    app.use(component);
+  app.use(ElLoading);
+}

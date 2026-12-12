@@ -22,6 +22,12 @@ SubscribeManager 是一个轻量级、简单的代理节点订阅管理系统。
 
 提供直观的 Web 界面，支持多种代理协议和订阅格式。
 
+### 家用测速 Agent
+
+在「Agent 管理」添加设备，复制一条安装命令到 Windows、macOS、Linux 或 OpenWrt 设备上运行。设备上线后，在订阅的节点页发起测速。
+
+Agent 的源代码、版本和安装脚本在 [SubscribeManager-Agent](https://github.com/baixiaoshengofficial/SubscribeManager-Agent)。Docker 后端构建会同步发布文件。源码部署可运行 `make agent-artifacts`，让设备通过本站下载安装文件。
+
 ## 🌐 线上体验
 
 [SubscribeManager Sponsor By FOSSVPS](https://subscribe.baixiaosheng.de)

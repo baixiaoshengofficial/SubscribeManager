@@ -4,14 +4,13 @@ const express = require('express');
 // Mock services
 jest.mock('../services/subscriptionService');
 jest.mock('../services/conversionService');
-jest.mock('../utils');
+jest.mock('../utils/helpers', () => ({ ...jest.requireActual('../utils/helpers'), safeBase64Encode: jest.fn() }));
+jest.mock('../utils/converters/linkFilter', () => ({ ...jest.requireActual('../utils/converters/linkFilter'), filterSnellNodes: jest.fn() }));
 
 const subscriptionService = require('../services/subscriptionService');
 const { ConversionService } = require('../services/conversionService');
-const { 
-  safeBase64Encode, 
-  filterSnellNodes 
-} = require('../utils');
+const { safeBase64Encode } = require('../utils/helpers');
+const { filterSnellNodes } = require('../utils/converters/linkFilter');
 
 // Create test app
 const app = express();
@@ -181,7 +180,7 @@ describe('Subscription Routes', () => {
 
       expect(response.headers['content-type']).toBe('text/plain; charset=utf-8');
       expect(response.text).toBe(`\uFEFF${ssContent}`);
-      expect(convertMock).toHaveBeenCalledWith(mockContent, 'shadowsocks', expect.any(Object));
+      expect(convertMock).toHaveBeenCalledWith('ss://link2', 'shadowsocks', expect.any(Object));
     });
   });
 
@@ -266,7 +265,7 @@ describe('Subscription Routes', () => {
   });
 
   describe('Edge Cases', () => {
-    it('should handle empty subscription content', async () => {
+    it('rejects empty subscription content instead of returning a successful blank file', async () => {
       const path = 'empty-subscription';
       const mockContent = '';
 
@@ -277,13 +276,12 @@ describe('Subscription Routes', () => {
 
       const response = await request(app)
         .get(`/${path}`)
-        .expect(200);
+        .expect(400);
 
-      expect(response.text).toBe('');
-      expect(response.headers['content-type']).toBe('text/plain; charset=utf-8');
+      expect(response.body.error.message).toContain('没有启用的节点');
     });
 
-    it('should handle subscription content with only snell nodes', async () => {
+    it('rejects a subscription with no nodes left after filtering', async () => {
       const path = 'snell-only-subscription';
       const mockContent = 'Node1=snell,server,1000,cipher,password\nNode2=snell,server2,2000,cipher2,password2';
       const filteredContent = '';
@@ -295,9 +293,9 @@ describe('Subscription Routes', () => {
 
       const response = await request(app)
         .get(`/${path}`)
-        .expect(200);
+        .expect(400);
 
-      expect(response.text).toBe('');
+      expect(response.body.error.message).toContain('没有可导出的节点');
     });
 
     it('should handle special characters in path', async () => {
@@ -406,7 +404,7 @@ describe('Subscription Routes', () => {
   describe('Content Type Headers', () => {
     it('should set correct content-type for different formats', async () => {
       const path = 'test-subscription';
-      const mockContent = 'vmess://link1';
+      const mockContent = 'ss://link1';
       const testCases = [
         { format: 'clash', expectedType: 'text/plain; charset=utf-8' },
         { format: 'surge', expectedType: 'text/plain; charset=utf-8' },

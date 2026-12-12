@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import {
-  CLIENT_PROTOCOL_SUPPORT,
-  CLIENT_ORDER,
+  FORMAT_PROTOCOL_SUPPORT,
+  FORMAT_ORDER,
   PROTOCOL_LABELS,
   getAllProtocols,
-  buildMatrix,
+  buildFormatMatrix,
 } from '../src/utils/protocolMatrix.js';
 
 describe('getAllProtocols', () => {
@@ -13,49 +13,49 @@ describe('getAllProtocols', () => {
     const unique = new Set(all);
     expect(all.length).toBe(unique.size);
     // universal is the superset
-    CLIENT_PROTOCOL_SUPPORT.universal.forEach((p) => {
+    FORMAT_PROTOCOL_SUPPORT.universal.forEach((p) => {
       expect(all).toContain(p);
     });
   });
 });
 
-describe('buildMatrix', () => {
+describe('buildFormatMatrix', () => {
   it('produces one row per protocol with a flag per client', () => {
-    const matrix = buildMatrix();
+    const matrix = buildFormatMatrix();
     expect(matrix).toHaveLength(getAllProtocols().length);
 
     for (const row of matrix) {
       expect(row).toHaveProperty('protocol');
       expect(row).toHaveProperty('label');
-      for (const client of CLIENT_ORDER) {
+      for (const client of FORMAT_ORDER) {
         expect(typeof row[client]).toBe('boolean');
       }
     }
   });
 
   it('marks support correctly for a known protocol', () => {
-    const matrix = buildMatrix();
+    const matrix = buildFormatMatrix();
     const ssRow = matrix.find((r) => r.protocol === 'ss://');
     expect(ssRow.label).toBe(PROTOCOL_LABELS['ss://']);
-    expect(ssRow.clash).toBe(true);
+    expect(ssRow.mihomo).toBe(true);
     expect(ssRow.shadowsocks).toBe(true);
   });
 
   it('reflects unsupported protocol per client', () => {
-    const matrix = buildMatrix();
+    const matrix = buildFormatMatrix();
     const vlessRow = matrix.find((r) => r.protocol === 'vless://');
     // vless is not in surge list
     expect(vlessRow.surge).toBe(false);
-    expect(vlessRow.clash).toBe(true);
+    expect(vlessRow.mihomo).toBe(true);
   });
 
   it('lists AnyTLS for Mihomo, Surge and universal links', () => {
-    const matrix = buildMatrix();
+    const matrix = buildFormatMatrix();
     const anytlsRow = matrix.find((r) => r.protocol === 'anytls://');
 
     expect(anytlsRow).toMatchObject({
       label: 'AnyTLS',
-      clash: true,
+      mihomo: true,
       surge: true,
       shadowsocks: false,
       universal: true,

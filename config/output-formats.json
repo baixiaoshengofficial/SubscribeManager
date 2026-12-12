@@ -1,0 +1,135 @@
+{
+  "schema": 1,
+  "formats": [
+    {
+      "key": "mihomo",
+      "name": "Mihomo YAML",
+      "kind": "完整配置",
+      "description": "包含节点与当前订阅配置。",
+      "extension": "yaml",
+      "published": true,
+      "protocols": [
+        "ss://",
+        "vmess://",
+        "vless://",
+        "trojan://",
+        "anytls://",
+        "socks://",
+        "socks5://",
+        "hysteria2://",
+        "hy2://",
+        "tuic://"
+      ],
+      "scope": "workspace",
+      "chainProtocols": [
+        "ss://",
+        "vmess://",
+        "vless://",
+        "trojan://",
+        "anytls://",
+        "socks://",
+        "socks5://"
+      ]
+    },
+    {
+      "key": "clash",
+      "name": "旧转换 YAML",
+      "kind": "独立转换输出",
+      "description": "使用独立转换设置生成，不使用当前工作区的分流和代理链。",
+      "extension": "yaml",
+      "published": false,
+      "protocols": [
+        "ss://",
+        "vmess://",
+        "vless://",
+        "trojan://",
+        "anytls://",
+        "socks://",
+        "socks5://",
+        "hysteria2://",
+        "hy2://",
+        "tuic://"
+      ],
+      "scope": "legacy-conversion",
+      "chainProtocols": []
+    },
+    {
+      "key": "universal",
+      "name": "节点链接（明文）",
+      "kind": "节点订阅",
+      "description": "原始节点链接，供支持多协议链接的客户端导入。",
+      "extension": "txt",
+      "published": false,
+      "protocols": [
+        "ss://",
+        "vmess://",
+        "vless://",
+        "trojan://",
+        "anytls://",
+        "socks://",
+        "socks5://",
+        "hysteria2://",
+        "hy2://",
+        "tuic://"
+      ],
+      "scope": "nodes",
+      "chainProtocols": []
+    },
+    {
+      "key": "v2ray",
+      "name": "节点链接（Base64）",
+      "kind": "节点订阅",
+      "description": "Base64 编码的节点链接列表。",
+      "extension": "txt",
+      "published": false,
+      "protocols": [
+        "ss://",
+        "vmess://",
+        "vless://",
+        "trojan://",
+        "anytls://",
+        "socks://",
+        "socks5://",
+        "hysteria2://",
+        "hy2://",
+        "tuic://"
+      ],
+      "scope": "nodes",
+      "chainProtocols": []
+    },
+    {
+      "key": "surge",
+      "name": "Surge 节点列表",
+      "kind": "节点列表",
+      "description": "导出 Surge 支持的节点，其他协议会被忽略。",
+      "extension": "conf",
+      "published": false,
+      "protocols": [
+        "ss://",
+        "vmess://",
+        "trojan://",
+        "anytls://",
+        "socks://",
+        "socks5://",
+        "hysteria2://",
+        "hy2://",
+        "tuic://"
+      ],
+      "scope": "nodes",
+      "chainProtocols": []
+    },
+    {
+      "key": "shadowsocks",
+      "name": "SS 节点链接",
+      "kind": "SS 节点链接",
+      "description": "提取 SS 节点链接，其他协议不包含在此格式中。",
+      "extension": "txt",
+      "published": false,
+      "protocols": [
+        "ss://"
+      ],
+      "scope": "nodes",
+      "chainProtocols": []
+    }
+  ]
+}

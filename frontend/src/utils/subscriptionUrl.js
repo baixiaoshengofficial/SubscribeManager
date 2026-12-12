@@ -6,7 +6,8 @@ export function getSubscriptionOrigin() {
   return window.location.origin;
 }
 
-export function getSubscriptionUrl(path) {
+export function getSubscriptionUrl(path, format = "universal") {
   const normalized = path.startsWith('/') ? path : `/${path}`;
-  return `${getSubscriptionOrigin()}${normalized}`;
+  const suffix = format === "universal" ? "" : `/${format}`;
+  return `${getSubscriptionOrigin()}${normalized}${suffix}`;
 }

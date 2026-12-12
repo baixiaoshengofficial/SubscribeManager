@@ -1,0 +1,11 @@
+{
+  "batchSize": 16,
+  "downloadBudgets": [25000000, 250000000, 1000000000],
+  "methods": [
+    { "method": "proxy", "orderBy": "latency", "label": "代理延迟", "badge": "" },
+    { "method": "tcp", "orderBy": "tcp", "label": "TCP 延迟", "badge": "TCP" },
+    { "method": "icmp", "orderBy": "icmp", "label": "ICMP Ping", "badge": "Ping" },
+    { "method": "download", "orderBy": "download", "label": "单线程", "badge": "单线程", "streams": 1 },
+    { "method": "download-multi", "orderBy": "download-multi", "label": "多线程", "badge": "多线程", "streams": 8 }
+  ]
+}

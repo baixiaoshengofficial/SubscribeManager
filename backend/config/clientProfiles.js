@@ -1,38 +1,12 @@
-/**
- * 客户端协议支持配置 - 定义不同客户端支持的协议
- * 硬编码配置，稳定可靠，无需动态修改
- */
-
-// 客户端协议支持配置
-const CLIENT_PROTOCOL_SUPPORT = {
-    // Clash 客户端 - 支持主流代理协议，不支持 Snell
-  clash: [
-    'ss://', 'ssr://', 'vmess://', 'vless://', 
-    'trojan://', 'anytls://', 'socks://', 'hysteria2://',
-    'hy2://', 'tuic://'
-  ],
-
-  // Surge 客户端 - 支持 Snell 与 AnyTLS，不支持 VLESS
-  surge: [
-    'ss://', 'vmess://', 'trojan://', 'socks://', 
-    'hysteria2://', 'hy2://', 'tuic://', 'anytls://', 'snell://'
-  ],
-
-  // Shadowsocks 客户端 - 仅支持 SS/SSR 协议
-  shadowsocks: [
-    'ss://', 'ssr://'
-  ],
-
-  // 通用客户端 - 支持所有协议
-  universal: [
-    'ss://', 'ssr://', 'vmess://', 'vless://', 
-    'trojan://', 'anytls://', 'socks://', 'hysteria2://',
-    'hy2://', 'tuic://', 'snell://'
-  ]
-};
+// Legacy checker API. Keys are output formats, not application identities.
+// These entries describe node serialization only, never client versions or chains.
+const capabilities = require("../../config/output-formats.json");
+const CLIENT_PROTOCOL_SUPPORT = Object.fromEntries(
+  capabilities.formats.map((format) => [format.key, format.protocols]),
+);
 
 /**
- * 简化的客户端协议支持检查器
+ * 输出格式的节点协议检查器（保留旧 API 名称）
  */
 class ProtocolSupportChecker {
   constructor() {
@@ -48,7 +22,7 @@ class ProtocolSupportChecker {
   supportsProtocol(clientType, protocol) {
     const supportedProtocols = this.supportConfig[clientType];
     if (!supportedProtocols) return false;
-    
+
     return supportedProtocols.includes(protocol);
   }
 
@@ -76,17 +50,20 @@ class ProtocolSupportChecker {
   getProtocolMatrix() {
     const matrix = {};
     const allProtocols = new Set();
-    
+
     // 收集所有协议
-    Object.values(this.supportConfig).forEach(protocols => {
-      protocols.forEach(protocol => allProtocols.add(protocol));
+    Object.values(this.supportConfig).forEach((protocols) => {
+      protocols.forEach((protocol) => allProtocols.add(protocol));
     });
 
     // 构建矩阵
-    allProtocols.forEach(protocol => {
+    allProtocols.forEach((protocol) => {
       matrix[protocol] = {};
-      Object.keys(this.supportConfig).forEach(clientType => {
-        matrix[protocol][clientType] = this.supportsProtocol(clientType, protocol);
+      Object.keys(this.supportConfig).forEach((clientType) => {
+        matrix[protocol][clientType] = this.supportsProtocol(
+          clientType,
+          protocol,
+        );
       });
     });
 
@@ -100,5 +77,5 @@ const protocolSupportChecker = new ProtocolSupportChecker();
 module.exports = {
   CLIENT_PROTOCOL_SUPPORT,
   ProtocolSupportChecker,
-  protocolSupportChecker
+  protocolSupportChecker,
 };

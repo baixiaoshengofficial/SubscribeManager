@@ -1,3 +1,5 @@
+const { enabledFlag } = require("./uri");
+const { surgeParameters, surgeTransport } = require("./surgeParameters");
 const BaseProtocol = require('./BaseProtocol');
 const { safeBase64Decode, safeUtf8Decode } = require('../utils/helpers');
 
@@ -91,13 +93,13 @@ class VMessProtocol extends BaseProtocol {
         `username=${node.uuid}`,
         'vmess-aead=true',
         `tls=${node.tls}`,
-        `sni=${node.server}`,
-        'skip-cert-verify=true',
+        `sni=${node.sni || node.server}`,
+        `skip-cert-verify=${enabledFlag(node.allowInsecure)}`,
         'tfo=false'
       ];
 
       if (node.tls && node.alpn) {
-        parts.push(`alpn=${node.alpn.replace(/,/g, ':')}`);
+        parts.push(`alpn=${Array.isArray(node.alpn) ? node.alpn.join(':') : node.alpn.replace(/,/g, ':')}`);
       }
 
       if (node.net === 'ws') {
@@ -120,10 +122,7 @@ class VMessProtocol extends BaseProtocol {
         cipher: 'auto',
         udp: true,
         tls: node.tls,
-        'skip-cert-verify': node.allowInsecure === true
-          || node.allowInsecure === 1
-          || node.allowInsecure === '1'
-          || node.allowInsecure === 'true'
+        'skip-cert-verify': enabledFlag(node.allowInsecure)
       };
 
       if (node.net === 'ws') {
@@ -195,7 +194,7 @@ class VMessProtocol extends BaseProtocol {
     if (fingerprint) vmessConfig.fp = fingerprint;
     if (clientFingerprint) vmessConfig.fp = clientFingerprint;
     if (alpn) vmessConfig.alpn = alpn;
-    if (skipCertVerify) vmessConfig.allowInsecure = 1;
+    if (enabledFlag(skipCertVerify)) vmessConfig.allowInsecure = 1;
 
     const jsonStr = JSON.stringify(vmessConfig);
     const base64Str = Buffer.from(jsonStr).toString('base64');
@@ -213,26 +212,15 @@ class VMessProtocol extends BaseProtocol {
 
     if (!server || !port) return null;
 
-    // 解析键值对参数
-    const keyValuePairs = rest.join(',').split(',').reduce((acc, item) => {
-      const eqIndex = item.indexOf('=');
-      if (eqIndex !== -1) {
-        const key = item.substring(0, eqIndex).trim();
-        const value = item.substring(eqIndex + 1).trim();
-        if (key) {
-          acc[key] = value;
-        }
-      }
-      return acc;
-    }, {});
+    const { values: keyValuePairs, positional } = surgeParameters(rest);
 
     // 支持两种格式：
     // 1. name = vmess, server, port, uuid, alterId, cipher
     // 2. name = vmess, server, port, uuid=xxx, alterId=0, cipher=auto
 
-    const uuid = keyValuePairs['uuid'] || params[3];
-    const alterId = keyValuePairs['alterId'] || params[4] || '0';
-    const cipher = keyValuePairs['cipher'] || params[5] || 'auto';
+    const uuid = keyValuePairs.username || keyValuePairs['uuid'] || positional[0];
+    const alterId = keyValuePairs['alterId'] || positional[1] || '0';
+    const cipher = keyValuePairs['cipher'] || positional[2] || 'auto';
 
     if (!uuid) {
       return null;
@@ -245,7 +233,10 @@ class VMessProtocol extends BaseProtocol {
       uuid,
       alterId: parseInt(alterId),
       cipher,
-      network: 'tcp'
+      network: 'tcp',
+      tls: keyValuePairs.tls === 'true',
+      servername: keyValuePairs.sni,
+      ...surgeTransport(keyValuePairs),
     };
 
     return this.convertFromClash(proxyConfig);

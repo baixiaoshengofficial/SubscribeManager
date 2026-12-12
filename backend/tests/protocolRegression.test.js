@@ -313,3 +313,60 @@ describe('Protocol regression matrix', () => {
     expect(nodes[0]).toContain('reuse=false');
   });
 });
+
+describe("Surge import and export use the same credentials and transport options", () => {
+  const factory = new ProtocolFactory();
+  it.each([
+    ["vmessWs", ["uuid", "servername", "tls", "network", "ws-opts", "alpn"]],
+    ["trojanWs", ["password", "sni", "network", "ws-opts", "alpn"]],
+    ["hysteria2", ["password", "sni", "up", "down", "obfs", "obfs-password", "alpn"]],
+    ["tuic", ["uuid", "password", "sni", "udp-relay-mode", "congestion-controller", "disable-sni", "reduce-rtt"]],
+    ["socks", ["username", "password"]],
+    ["ss", ["cipher", "password"]],
+    ["anytls", ["password", "sni"]],
+  ])("round-trips %s with a non-ASCII label", async (key, fields) => {
+    const source = fixtures[key];
+    const before = parseClashProxy(source);
+    const declaration = factory.convertNodeFormat({ ...factory.parseNode(source), name: "香港·线路" }, "surge");
+    const links = await parseSubscriptionNodes(declaration);
+    expect(links).toHaveLength(1);
+    const after = parseClashProxy(links[0]);
+    expect(after.name).toBe("香港·线路");
+    for (const field of ["server", "port", "type", "skip-cert-verify", ...fields])
+      expect([field, after[field]]).toEqual([field, before[field]]);
+  });
+
+  it.each(["trojan", "hysteria2", "anytls"])("preserves equals signs in %s passwords", async type => {
+    const [link] = await parseSubscriptionNodes("[Proxy]\nNode = " + type + ", example.org, 443, password=pass=word==, skip-cert-verify=true");
+    expect(parseClashProxy(link)).toMatchObject({ password: "pass=word==", "skip-cert-verify": true });
+  });
+});
+
+it("ignores Surge entries outside the proxy section and reports incomplete credentials", async () => {
+  const report = {};
+  const links = await parseSubscriptionNodes([
+    "[Proxy]",
+    "Missing = trojan, example.org, 443, sni=tls.example.org",
+    "Legacy = ss, example.org, 443, aes-128-gcm, pass==",
+    "[Proxy Group]",
+    "Other = ss, example.org, 443, aes-128-gcm, ignored",
+  ].join("\n"), report);
+  expect(report.incomplete).toBe(true);
+  expect(links).toHaveLength(1);
+  expect(parseClashProxy(links[0])).toMatchObject({ name: "Legacy", password: "pass==" });
+});
+
+it.each(["vmessWs", "trojanWs", "hysteria2", "anytls", "tuic"])(
+  "respects explicit true and false certificate options for %s", key => {
+    const factory = new ProtocolFactory();
+    const proxy = parseClashProxy(fixtures[key]);
+    const codec = factory.findProtocolByPrefix(proxy.type + "://");
+    for (const flag of [false, true, "false", "true"]) {
+      const expected = flag === true || flag === "true";
+      const link = codec.convertFromClash({ ...proxy, "skip-cert-verify": flag });
+      const node = factory.parseNode(link);
+      expect(factory.convertNodeFormat(node, "surge")).toContain("skip-cert-verify=" + expected);
+      expect(factory.convertNodeFormat(node, "clash")["skip-cert-verify"]).toBe(expected);
+    }
+  },
+);

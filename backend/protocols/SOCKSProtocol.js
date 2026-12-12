@@ -1,19 +1,24 @@
-const BaseProtocol = require('./BaseProtocol');
-const { safeBase64Decode, safeDecodeURIComponent } = require('../utils/helpers');
+const { surgeParameters } = require("./surgeParameters");
+const BaseProtocol = require("./BaseProtocol");
+const {
+  safeBase64Decode,
+  safeDecodeURIComponent,
+} = require("../utils/helpers");
 
 class SOCKSProtocol extends BaseProtocol {
   constructor() {
     super({
-      prefix: 'socks://',
+      prefix: ["socks://", "socks5://"],
       defaults: {
-        name: '未命名节点'
+        name: "未命名节点",
       },
       transformers: {
-        name: (name) => name ? decodeURIComponent(name) : '未命名节点',
+        name: (name) => (name ? decodeURIComponent(name) : "未命名节点"),
         port: (port) => parseInt(port),
         username: (username) => this.decodeAuthInfo(username),
-        password: (password) => password ? safeDecodeURIComponent(password) : ''
-      }
+        password: (password) =>
+          password ? safeDecodeURIComponent(password) : "",
+      },
     });
   }
 
@@ -21,24 +26,32 @@ class SOCKSProtocol extends BaseProtocol {
     const url = new URL(nodeLink);
     if (!url.hostname || !url.port) return null;
 
+    if (!url.password && url.username) {
+      const combined = safeBase64Decode(safeDecodeURIComponent(url.username));
+      const colon = combined.indexOf(":");
+      if (colon > 0) {
+        url.username = encodeURIComponent(combined.slice(0, colon));
+        url.password = encodeURIComponent(combined.slice(colon + 1));
+      }
+    }
     return {
       name: url.hash ? url.hash.substring(1) : null,
-      server: url.hostname,
+      server: url.hostname.replace(/^\[|\]$/g, ""),
       port: url.port,
       username: url.username,
-      password: url.password
+      password: url.password,
     };
   }
 
   // 认证信息解析
   decodeAuthInfo(encoded) {
-    if (!encoded) return '';
-    
+    if (!encoded) return "";
+
     const decodedUsername = safeDecodeURIComponent(encoded);
     try {
       const decoded = safeBase64Decode(decodedUsername);
-      if (decoded.includes(':')) {
-        return decoded.split(':')[0];
+      if (decoded.includes(":")) {
+        return decoded.split(":")[0];
       }
     } catch (e) {
       // 解码失败，返回原始值
@@ -56,29 +69,25 @@ class SOCKSProtocol extends BaseProtocol {
     const format = targetFormat.toLowerCase();
 
     // 从 Clash YAML 转换为通用格式链接
-    if (format === 'universal' && node.server && node.port) {
+    if (format === "universal" && node.server && node.port) {
       return this.convertFromClash(node);
     }
 
-    if (format === 'surge') {
-      const parts = [
-        `${node.name} = socks5`,
-        node.server,
-        node.port
-      ];
+    if (format === "surge") {
+      const parts = [`${node.name} = socks5`, node.server, node.port];
 
       if (node.username) parts.push(node.username);
       if (node.password) parts.push(node.password);
 
-      return parts.join(', ');
+      return parts.join(", ");
     }
 
-    if (format === 'clash') {
+    if (format === "clash") {
       const clashNode = {
         name: node.name,
-        type: 'socks5',
+        type: "socks5",
         server: node.server,
-        port: node.port
+        port: node.port,
       };
 
       if (node.username) clashNode.username = node.username;
@@ -97,7 +106,10 @@ class SOCKSProtocol extends BaseProtocol {
    * @returns {string|null} 通用格式字符串
    */
   convertFromClash(proxy) {
-    const { name, server, port, username, password } = proxy;
+    const { name, port, username, password } = proxy;
+    const server = proxy.server.includes(":")
+      ? `[${proxy.server.replace(/^\[|\]$/g, "")}]`
+      : proxy.server;
 
     if (username && password) {
       const link = `socks://${encodeURIComponent(username)}:${encodeURIComponent(password)}@${server}:${port}`;
@@ -106,6 +118,14 @@ class SOCKSProtocol extends BaseProtocol {
 
     const link = `socks://${server}:${port}`;
     return name ? `${link}#${encodeURIComponent(name)}` : link;
+  }
+
+  convertFromSurge(name, [, server, port, ...fields]) {
+    const { values, positional } = surgeParameters(fields);
+    const username = values.username ?? positional[0];
+    const password = values.password ?? (username === fields[0] ? fields[1] : undefined);
+    if (Boolean(username) !== Boolean(password)) return null;
+    return this.convertFromClash({ name, server, port, username, password });
   }
 }
 

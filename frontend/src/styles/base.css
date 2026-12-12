@@ -1,0 +1,60 @@
+*, *::before, *::after { box-sizing: border-box; }
+html { scrollbar-gutter: stable; -webkit-text-size-adjust: 100%; scroll-padding-top: 100px; }
+html, body, #app { min-height: 100%; margin: 0; }
+body {
+  font: 400 15px/1.6 var(--font-body);
+  color: var(--text-primary);
+  background: var(--page-backdrop), var(--page-bg);
+  -webkit-font-smoothing: antialiased;
+}
+html.dark body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: .16;
+  background-image: radial-gradient(1px 1px at 24px 38px, var(--el-color-info) 90%, transparent), radial-gradient(1px 1px at 118px 176px, var(--el-color-info) 90%, transparent);
+  background-size: 383px 347px, 467px 419px;
+}
+#app { position: relative; isolation: isolate; }
+button, input, textarea, select { font-family: inherit; }
+button, a, summary { -webkit-tap-highlight-color: transparent; }
+button:not(:disabled), summary { cursor: pointer; }
+button, a { touch-action: manipulation; }
+button:disabled { cursor: not-allowed; }
+a { color: var(--primary); text-underline-offset: 3px; }
+button:focus-visible, a:focus-visible, summary:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+svg { flex-shrink: 0; }
+html.theme-switching *, html.theme-switching *::before, html.theme-switching *::after { transition: none !important; }
+h1, h2, h3, h4 { text-wrap: balance; }
+button, input, textarea, select, summary { scroll-margin-block: 100px 24px; }
+.skip-link {
+  position: fixed;
+  inset: 8px auto auto 16px;
+  transform: translateY(-160%);
+  padding: 12px 20px;
+  border-radius: var(--radius-sm);
+  background: var(--action-bg);
+  color: var(--action-text);
+  z-index: 7000;
+}
+.skip-link:focus { transform: none; }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-thumb { background: var(--button-border); border: 2px solid var(--card-bg); border-radius: 8px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}

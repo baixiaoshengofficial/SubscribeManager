@@ -1,10 +1,13 @@
-const { dbQuery, dbRun, validateSubscriptionPath, withTransaction } = require('../utils');
+const { dbQuery, dbRun, withTransaction } = require("../utils/database/operations");
+const { validateSubscriptionPath } = require("../utils/helpers");
+const { extractNodeName, setNodeName } = require("../utils/validators/nodeParser");
 const ApiError = require('../utils/ApiError');
 const config = require('../config');
 
 async function getSubscriptions() {
   return dbQuery(`
     SELECT
+      s.id,
       s.path,
       s.name,
       s.subconvert_url,
@@ -12,7 +15,7 @@ async function getSubscriptions() {
       s.use_default_template,
       COUNT(n.id) as nodeCount
     FROM subscriptions s
-    LEFT JOIN nodes n ON s.id = n.subscription_id
+    LEFT JOIN nodes n ON s.id = n.subscription_id AND n.source_excluded = 0 AND n.source_missing = 0
     GROUP BY s.id
     ORDER BY s.id ASC
   `);
@@ -56,16 +59,19 @@ async function generateSubscriptionContent(path) {
 
   // 获取订阅下的所有启用节点
   const nodes = await dbQuery(`
-    SELECT original_link
+    SELECT original_link, name
     FROM nodes
     WHERE subscription_id = ?
       AND (enabled IS NULL OR enabled = 1)
+      AND source_missing = 0 AND source_excluded = 0
     ORDER BY node_order ASC, id ASC
   `, [subscription.id]);
 
   // 生成订阅内容
   return {
-    nodes: nodes.map(node => node.original_link).join('\n'),
+    nodes: nodes.map(({ original_link, name }) =>
+      name && name !== extractNodeName(original_link) ? setNodeName(original_link, name) : original_link
+    ).join('\n'),
     config: {
       subconvertApi: subscription.subconvert_url,
       customTemplate: subscription.custom_template,

@@ -3,11 +3,21 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#f6f8f7" />
+    <meta name="theme-color" content="#f2f3f5" />
+    <link rel="icon" type="image/png" href="/src/assets/brand-mark.png" />
+    <style>
+      html { background: #f2f3f5; color-scheme: light; }
+      html.dark { background: #0a0a0a; color-scheme: dark; }
+    </style>
+    <script>
+      // Restore the selected palette before styles and application modules load.
+      try {
+        const dark = localStorage.getItem('app.theme') === 'dark';
+        document.documentElement.classList.toggle('dark', dark);
+        document.querySelector('meta[name="theme-color"]').content = dark ? '#0a0a0a' : '#f2f3f5';
+      } catch {}
+    </script>
     <title>SubscribeManager</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet" />
   </head>
   <body>
     <div id="app"></div>

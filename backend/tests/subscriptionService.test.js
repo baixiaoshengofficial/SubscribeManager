@@ -3,16 +3,13 @@ jest.mock('../config', () => ({
 }));
 
 const subscriptionService = require('../services/subscriptionService');
-const { dbQuery, dbRun, withTransaction } = require('../utils');
+const { dbQuery, dbRun, withTransaction } = require('../utils/database/operations');
+const { validateSubscriptionPath } = require('../utils/helpers');
 const ApiError = require('../utils/ApiError');
 
 // Mock dependencies
-jest.mock('../utils', () => ({
-  dbQuery: jest.fn(),
-  dbRun: jest.fn(),
-  withTransaction: jest.fn(),
-  validateSubscriptionPath: jest.fn(() => true)
-}));
+jest.mock('../utils/database/operations');
+jest.mock('../utils/helpers', () => ({ ...jest.requireActual('../utils/helpers'), validateSubscriptionPath: jest.fn() }));
 
 jest.mock('../utils/ApiError');
 
@@ -56,7 +53,6 @@ describe('SubscriptionService', () => {
     it('should create subscription successfully', async () => {
       const name = 'Test Subscription';
       const path = 'test-subscription';
-      const { validateSubscriptionPath } = require('../utils');
       
       validateSubscriptionPath.mockReturnValue(true);
       dbQuery.mockResolvedValue([{ count: 0 }]);
@@ -77,7 +73,6 @@ describe('SubscriptionService', () => {
     it('should throw error for invalid path', async () => {
       const name = 'Test Subscription';
       const path = 'invalid path';
-      const { validateSubscriptionPath } = require('../utils');
       
       validateSubscriptionPath.mockReturnValue(false);
       const MockedApiError = ApiError;
@@ -100,7 +95,6 @@ describe('SubscriptionService', () => {
     it('should throw error when path already exists', async () => {
       const name = 'Test Subscription';
       const path = 'existing-path';
-      const { validateSubscriptionPath } = require('../utils');
       
       validateSubscriptionPath.mockReturnValue(true);
       dbQuery.mockResolvedValue([{ count: 1 }]);
@@ -114,7 +108,6 @@ describe('SubscriptionService', () => {
     it('should handle database errors during creation', async () => {
       const name = 'Test Subscription';
       const path = 'test-subscription';
-      const { validateSubscriptionPath } = require('../utils');
       
       validateSubscriptionPath.mockReturnValue(true);
       dbQuery.mockResolvedValue([{ count: 0 }]);
@@ -249,7 +242,6 @@ describe('SubscriptionService', () => {
       const oldPath = 'old-path';
       const newName = 'Updated Name';
       const newPath = 'new-path';
-      const { validateSubscriptionPath } = require('../utils');
       
       validateSubscriptionPath.mockReturnValue(true);
       dbQuery.mockResolvedValue([{ count: 0 }]);
@@ -284,7 +276,6 @@ describe('SubscriptionService', () => {
       const oldPath = 'old-path';
       const newName = 'Updated Name';
       const newPath = 'invalid path';
-      const { validateSubscriptionPath } = require('../utils');
       
       validateSubscriptionPath.mockReturnValue(false);
       const MockedApiError = ApiError;
@@ -309,7 +300,6 @@ describe('SubscriptionService', () => {
       const oldPath = 'old-path';
       const newName = 'Updated Name';
       const newPath = 'existing-path';
-      const { validateSubscriptionPath } = require('../utils');
       
       validateSubscriptionPath.mockReturnValue(true);
       dbQuery.mockResolvedValue([{ count: 1 }]);

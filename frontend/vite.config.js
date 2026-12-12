@@ -19,9 +19,10 @@ export default defineConfig(({ mode }) => {
       port: FRONTEND_PORT,
       strictPort: true,
       proxy: {
+        '/api/latency-device/socket': { target: backendTarget, ws: true, changeOrigin: true },
         '/api': { target: backendTarget, changeOrigin: true },
         '/version': { target: backendTarget, changeOrigin: true },
-        '^/(?!api(?:/|$)|version(?:/|$)|assets(?:/|$)|index\\.html$)[^/]+(?:/(?:v2ray|surge|clash|shadowsocks|nodes))?$': {
+        '^/(?!api(?:/|$)|version(?:/|$)|assets(?:/|$)|src(?:/|$)|node_modules(?:/|$)|@vite(?:/|$)|@id(?:/|$)|@fs(?:/|$)|index\\.html$)[^/]+(?:/[a-zA-Z0-9_-]+)?$': {
           target: backendTarget,
           changeOrigin: true,
         },

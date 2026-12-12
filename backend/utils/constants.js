@@ -8,6 +8,7 @@ const NODE_TYPES = {
   TROJAN: 'trojan://',
   ANYTLS: 'anytls://',
   HYSTERIA2: 'hysteria2://',
+  HY2: 'hy2://',
   TUIC: 'tuic://',
   SOCKS5: 'socks5://',
   SOCKS4: 'socks4://',

@@ -1,116 +1,92 @@
-import { reactive, ref } from 'vue';
-import { ElMessageBox } from 'element-plus';
-import { api } from '../api/client';
+import { reactive, ref } from "vue";
+import { ElMessage, ElMessageBox } from "element-plus";
+import { subscriptionsApi as api } from "../api/subscriptions";
+import { subscriptionStorageKey } from "./useWorkspaceNavigation";
 
-export function useSubscriptionActions({ t, toast, submitting, subscriptions, expandedPaths, loadSubscriptions }) {
-  const addSubVisible = ref(false);
-  const editSubVisible = ref(false);
-  const addSubFormRef = ref();
-  const editSubFormRef = ref();
-  const addSubForm = reactive({ name: '', path: '' });
-  const editSubForm = reactive({ name: '', path: '', originalPath: '' });
+export function useSubscriptionActions({
+  path, busy, data, settings, address, unsaved, saving, scheduleSave, flushSettings,
+  subscriptions, refreshSubscriptions, openSubscription, onError,
+}) {
+  const createDialog = ref(false);
+  const createForm = reactive({ name: "", path: "" });
 
-  const subRules = {
-    name: [{ required: true, message: () => t('subscription.name_required'), trigger: 'blur' }],
-    path: [
-      { required: true, message: () => t('subscription.path_invalid'), trigger: 'blur' },
-      { pattern: /^[a-z0-9-]{5,50}$/, message: () => t('subscription.path_invalid'), trigger: 'blur' }
-    ]
-  };
-
-  function openAddSubscription() {
-    addSubForm.name = '';
-    addSubForm.path = '';
-    addSubVisible.value = true;
+  function createSubscription() {
+    Object.assign(createForm, {
+      name: "",
+      path: `sub-${crypto.randomUUID().slice(0, 12)}`,
+    });
+    createDialog.value = true;
+  }
+  async function submitCreateSubscription() {
+    const name = createForm.name.trim(),
+      nextPath = createForm.path.trim();
+    if (!name) return ElMessage.warning("请输入订阅名称");
+    if (!/^[a-z0-9-]{5,50}$/.test(nextPath))
+      return ElMessage.warning("访问路径需为 5–50 位小写字母、数字或连字符");
+    if (busy.value) return;
+    busy.value = true;
+    let created = false;
+    try {
+      await flushSettings();
+      await api.createSubscription({ name, path: nextPath });
+      await refreshSubscriptions();
+      createDialog.value = false;
+      created = true;
+    } catch (e) {
+      onError(e);
+    } finally {
+      busy.value = false;
+    }
+    if (created) await openSubscription(nextPath);
   }
 
-  async function createSubscription() {
+  async function changeSubscriptionAddress(nextPath) {
+    if (busy.value || (nextPath === path.value && address.value === path.value)) return;
+    if (address.value === nextPath && (unsaved.value || saving.value)) return;
+    address.value = nextPath;
+    scheduleSave();
     try {
-      await addSubFormRef.value?.validate();
+      await flushSettings();
+    } catch (e) {
+      onError(e);
+    }
+  }
+  async function deleteSubscription() {
+    try {
+      await ElMessageBox.confirm(
+        `删除“${data.value.subscription.name}”及其中的全部节点、分组和代理链？`,
+        "删除订阅",
+        {
+          type: "warning",
+          confirmButtonText: "删除订阅",
+          cancelButtonText: "取消",
+        },
+      );
     } catch {
       return;
     }
-    submitting.value = true;
+    if (busy.value) return;
+    busy.value = true;
+    let deleted = false;
     try {
-      await api.createSubscription({ name: addSubForm.name.trim(), path: addSubForm.path.trim() });
-      toast('success', t('subscription.created'));
-      addSubVisible.value = false;
-      await loadSubscriptions();
-    } catch (error) {
-      toast('error', error.message);
+      await flushSettings();
+      await api.deleteSubscription(path.value);
+      data.value = null;
+      path.value = "";
+      settings.value = { chains: [], rules: "" };
+      unsaved.value = false;
+      localStorage.removeItem(subscriptionStorageKey);
+      await refreshSubscriptions();
+      deleted = true;
+      ElMessage.success("订阅已删除");
+    } catch (e) {
+      onError(e);
     } finally {
-      submitting.value = false;
+      busy.value = false;
     }
+    if (deleted && subscriptions.value.length)
+      await openSubscription(subscriptions.value[0].path);
   }
 
-  function openEditSubscription(sub) {
-    editSubForm.originalPath = sub.path;
-    editSubForm.name = sub.name;
-    editSubForm.path = sub.path;
-    editSubVisible.value = true;
-  }
-
-  async function updateSubscription() {
-    try {
-      await editSubFormRef.value?.validate();
-    } catch {
-      return;
-    }
-    submitting.value = true;
-    try {
-      const existing = subscriptions.value.find((s) => s.path === editSubForm.originalPath);
-      await api.updateSubscription(editSubForm.originalPath, {
-        name: editSubForm.name.trim(),
-        path: editSubForm.path.trim(),
-        subconvert_url: existing?.subconvert_url || null,
-        custom_template: existing?.custom_template || null,
-        use_default_template: Boolean(existing?.use_default_template)
-      });
-      toast('success', t('subscription.updated'));
-      editSubVisible.value = false;
-      if (editSubForm.path.trim() !== editSubForm.originalPath) {
-        expandedPaths.value = expandedPaths.value.map((p) => (p === editSubForm.originalPath ? editSubForm.path.trim() : p));
-      }
-      await loadSubscriptions();
-    } catch (error) {
-      toast('error', error.message);
-    } finally {
-      submitting.value = false;
-    }
-  }
-
-  async function confirmDeleteSubscription() {
-    try {
-      await ElMessageBox.confirm(t('subscription.delete_confirm'), t('common.confirm'), { type: 'warning' });
-    } catch {
-      return;
-    }
-    submitting.value = true;
-    try {
-      await api.deleteSubscription(editSubForm.originalPath);
-      toast('success', t('subscription.deleted'));
-      editSubVisible.value = false;
-      expandedPaths.value = expandedPaths.value.filter((p) => p !== editSubForm.originalPath);
-      await loadSubscriptions();
-    } catch (error) {
-      toast('error', error.message);
-    } finally {
-      submitting.value = false;
-    }
-  }
-
-  return {
-    addSubVisible,
-    editSubVisible,
-    addSubFormRef,
-    editSubFormRef,
-    addSubForm,
-    editSubForm,
-    subRules,
-    openAddSubscription,
-    createSubscription,
-    openEditSubscription,
-    updateSubscription,
-    confirmDeleteSubscription
-  };
+  return { createDialog, createForm, createSubscription, submitCreateSubscription, changeSubscriptionAddress, deleteSubscription };
 }

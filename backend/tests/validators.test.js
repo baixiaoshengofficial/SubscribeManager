@@ -1,10 +1,5 @@
-const { 
-  extractNodeName, 
-  setNodeName,
-  isValidNodeLink, 
-  parseNodeContent,
-  NODE_TYPES 
-} = require('../utils');
+const { extractNodeName, setNodeName, isValidNodeLink, parseNodeContent } = require("../utils/validators/nodeParser");
+const { NODE_TYPES } = require("../utils/constants");
 
 describe('Node Validators', () => {
   describe('extractNodeName', () => {
@@ -247,5 +242,37 @@ vless://uuid@server:port   `;
       const result = parseNodeContent(content);
       expect(result).toHaveLength(1000);
     });
+  });
+});
+
+describe("node input used by the workspace", () => {
+  const { getNodeType } = require("../utils/validators/nodeParser");
+  const { normalizeManualNode } = require("../utils/validators/singleNode");
+  const { parseSubscriptionNodes } = require("../utils/converters/subscriptionParser");
+  const first = "ss://YWVzLTEyOC1nY206cGFzc3dvcmQ@host.example:443#First";
+  const second = first.replace("First", "Second");
+
+  it.each([["SS://", "ss"], ["VLESS://", "vless"], ["anytls://", "anytls"],
+    ["hysteria2://", "hysteria2"], ["Node = snell, host, 443", "snell"], ["", "unknown"]])(
+    "recognizes %s", (link, type) => expect(getNodeType(link)).toBe(type),
+  );
+
+  it("normalizes explicit names in a Base64-wrapped node", () => {
+    expect(normalizeManualNode(Buffer.from(first).toString("base64url"), "Second"))
+      .toEqual({ name: "Second", originalLink: second, type: "ss" });
+  });
+
+  it("imports plain and Base64 lists without treating malformed lines as nodes", async () => {
+    const body = [first, second, "", "invalid"].join("\n");
+    for (const value of [body, Buffer.from(body).toString("base64url")]) {
+      const report = {};
+      expect(await parseSubscriptionNodes(value, report)).toEqual([first, second]);
+      expect(report.incomplete).toBe(true);
+    }
+  });
+
+  it("preserves the server when renaming a legacy Snell line", () => {
+    expect(normalizeManualNode("Old = snell, host, 443, psk=pass", "New"))
+      .toEqual({ name: "New", type: "snell", originalLink: "New= snell, host, 443, psk=pass" });
   });
 });

@@ -1,3 +1,5 @@
+const { enabledFlag } = require("./uri");
+const { surgeParameters } = require("./surgeParameters");
 const BaseProtocol = require('./BaseProtocol');
 const { safeDecodeURIComponent } = require('../utils/helpers');
 
@@ -17,7 +19,7 @@ class AnyTLSProtocol extends BaseProtocol {
       transformers: {
         name: (name) => name ? safeDecodeURIComponent(name) : '未命名节点',
         port: (port) => parseInt(port),
-        skipCertVerify: (insecure) => insecure === true || insecure === 'true' || insecure === '1',
+        skipCertVerify: enabledFlag,
         reuse: (reuse) => reuse === true || reuse === 'true' || reuse === '1'
       }
     });
@@ -126,7 +128,7 @@ class AnyTLSProtocol extends BaseProtocol {
     if (sni) params.set('sni', sni);
     if (alpn) params.set('alpn', Array.isArray(alpn) ? alpn.join(',') : alpn);
     if (clientFingerprint || fingerprint) params.set('fp', clientFingerprint || fingerprint);
-    if (skipCertVerify) params.set('insecure', '1');
+    if (enabledFlag(skipCertVerify)) params.set('insecure', '1');
     if (reuse !== undefined) params.set('reuse', reuse.toString());
     if (serverCertFingerprint) params.set('server-cert-fingerprint-sha256', serverCertFingerprint);
     if (idleSessionCheckInterval !== undefined) params.set('idleSessionCheckInterval', idleSessionCheckInterval.toString());
@@ -143,14 +145,8 @@ class AnyTLSProtocol extends BaseProtocol {
     const [, server, port, ...rest] = params;
     if (!server || !port) return null;
 
-    const keyValues = rest.reduce((result, value) => {
-      const separator = value.indexOf('=');
-      if (separator !== -1) {
-        result[value.substring(0, separator).trim()] = value.substring(separator + 1).trim();
-      }
-      return result;
-    }, {});
-    const password = keyValues.password || rest.find(value => !value.includes('='));
+    const { values: keyValues, positional } = surgeParameters(rest);
+    const password = keyValues.password || positional[0];
     if (!password) return null;
 
     return this.convertFromClash({
@@ -159,7 +155,7 @@ class AnyTLSProtocol extends BaseProtocol {
       port: parseInt(port),
       password,
       sni: keyValues.sni,
-      'skip-cert-verify': keyValues['skip-cert-verify'] === 'true',
+      'skip-cert-verify': enabledFlag(keyValues['skip-cert-verify']),
       reuse: keyValues.reuse,
       'server-cert-fingerprint-sha256': keyValues['server-cert-fingerprint-sha256']
     });

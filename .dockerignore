@@ -3,6 +3,7 @@
 
 # Build output
 frontend/dist
+artifacts/agent
 
 # Data & runtime
 data/*.db

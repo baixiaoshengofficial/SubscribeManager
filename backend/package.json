@@ -1,11 +1,13 @@
 {
   "dependencies": {
+    "@iarna/toml": "2.2.5",
     "dotenv": "^17.2.2",
     "express": "^5.1.0",
     "express-session": "^1.18.2",
+    "js-yaml": "^4.1.0",
     "sqlite": "^5.1.1",
     "sqlite3": "^5.1.7",
-    "js-yaml": "^4.1.0"
+    "ws": "^8.23.1"
   },
   "devDependencies": {
     "jest": "^29.7.0",

@@ -1,0 +1,47 @@
+/* Templates share one collection and one set of actions in the library/picker. */
+.ws-template-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.ws-template-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+}
+.ws-template-card.is-current {
+  border-color: var(--el-color-primary);
+}
+.ws-template-card-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ws-template-card-heading h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.ws-template-card-heading .el-tag { flex-shrink: 0; }
+.ws-template-card-description {
+  margin: 12px 0 8px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: var(--el-text-color-regular);
+}
+.ws-template-card-meta { color: var(--el-text-color-regular); font-size: 13px; margin: 12px 0 0; }
+.ws-template-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 12px;
+}
+.ws-template-card-actions .el-button + .el-button { margin-left: 0; }
+.ws-template-search .el-input { max-width: 360px; }
+.ws-library-heading { margin-bottom: 14px; align-items: center; }
+.ws-library .el-pagination { justify-content: center; margin-top: 20px; }

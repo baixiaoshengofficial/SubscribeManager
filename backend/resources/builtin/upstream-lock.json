@@ -1,0 +1,36 @@
+{
+  "snapshotAt": "2026-11-17T09:31:12.937Z",
+  "repos": {
+    "ACL4SSR/ACL4SSR": {
+      "branch": "master",
+      "commit": "e2f257307bf0ee31921ac948036e942a29a35b35",
+      "committedAt": "2026-11-14T04:29:38Z"
+    },
+    "blackmatrix7/ios_rule_script": {
+      "branch": "master",
+      "commit": "0b6897dc17e0c513d25449c935a9694818e32f0c",
+      "committedAt": "2026-10-27T21:45:18Z"
+    },
+    "vernesong/OpenClash": {
+      "branch": "master",
+      "commit": "e553e82e01c697aefbe1555261a503f425e00ccd",
+      "committedAt": "2026-10-11T05:10:57Z"
+    },
+    "tindy2013/subconverter": {
+      "branch": "master",
+      "commit": "a0d4eab28cb8b6c782d4ce5c3a918de4829b4a72",
+      "committedAt": "2026-07-08T09:47:30Z"
+    },
+    "iluobei/miaomiaowu": {
+      "branch": "main",
+      "commit": "c60e03b6f38d00cbadb3b1ebd3a3a4446fe6d1a6",
+      "committedAt": "2026-11-18T07:54:42Z",
+      "snapshotAt": "2026-12-01T00:00:00Z"
+    },
+    "iluobei/Custom_OpenClash_Rules": {
+      "branch": "main",
+      "commit": "e1a282e304a4bb43bd241800fad79f8bae9b8689",
+      "committedAt": "2026-06-24T18:33:22Z"
+    }
+  }
+}

@@ -1,85 +1,73 @@
-const BaseProtocol = require('./BaseProtocol');
-const { safeBase64Decode, safeDecodeURIComponent } = require('../utils/helpers');
+const { surgeParameters } = require("./surgeParameters");
+const BaseProtocol = require("./BaseProtocol");
+const {
+  safeBase64Decode,
+  safeDecodeURIComponent,
+} = require("../utils/helpers");
 
 class SSProtocol extends BaseProtocol {
   constructor() {
     super({
-      prefix: 'ss://',
+      prefix: "ss://",
       defaults: {
-        name: '未命名节点'
+        name: "未命名节点",
       },
       transformers: {
-        name: (name) => name ? decodeURIComponent(name) : '未命名节点',
-        port: (port) => parseInt(port)
-      }
+        name: (name) => (name ? decodeURIComponent(name) : "未命名节点"),
+        port: (port) => parseInt(port),
+      },
     });
   }
 
   extractElements(nodeLink) {
-    const [base, name] = nodeLink.split('#');
-    const prefixRemoved = base.substring(5);
-
-    // 格式1 (SIP002): ss://base64(method:password@server:port)#name
-    // 格式2 (旧格式): ss://base64(method:password)@server:port#name
-
-    // 先尝试解码整个 base64 部分
-    try {
-      const decoded = safeBase64Decode(prefixRemoved);
-
-      // 检查解码后是否包含 @ (SIP002 格式)
-      const decodedAtIndex = decoded.indexOf('@');
-      if (decodedAtIndex !== -1) {
-        const [authPart, serverPort] = decoded.split('@');
-
-        // 处理 authPart，可能以 ss: 开头
-        let method, password;
-        if (authPart.startsWith('ss:')) {
-          const parts = authPart.substring(3).split(':');
-          method = parts[0];
-          password = parts.slice(1).join(':'); // 密码可能包含冒号
-        } else {
-          const parts = authPart.split(':');
-          method = parts[0];
-          password = parts.slice(1).join(':');
-        }
-
-        const [server, port] = serverPort.split(':');
-        if (method && password && server && port) {
-          return { name, server, port, method, password };
-        }
+    const hash = nodeLink.indexOf("#");
+    const name = hash < 0 ? null : nodeLink.slice(hash + 1);
+    let authority = nodeLink.slice(5, hash < 0 ? undefined : hash);
+    const queryIndex = authority.indexOf("?");
+    const params = new URLSearchParams(
+      queryIndex < 0 ? "" : authority.slice(queryIndex + 1),
+    );
+    authority = (
+      queryIndex < 0 ? authority : authority.slice(0, queryIndex)
+    ).replace(/\/$/, "");
+    const packed = !authority.includes("@");
+    if (packed) authority = safeBase64Decode(authority);
+    const at = authority.lastIndexOf("@");
+    if (at < 1) return null;
+    let credentials = authority.slice(0, at);
+    const plainCredentials = !packed && credentials.includes(":");
+    if (!credentials.includes(":")) credentials = safeBase64Decode(credentials);
+    credentials = credentials.replace(/^ss:/, "");
+    const colon = credentials.indexOf(":");
+    if (colon < 1) return null;
+    const endpoint = new URL("tcp://" + authority.slice(at + 1));
+    if (!endpoint.hostname || !endpoint.port) return null;
+    const result = {
+      name,
+      server: endpoint.hostname.replace(/^\[|\]$/g, ""),
+      port: endpoint.port,
+      method: plainCredentials
+        ? safeDecodeURIComponent(credentials.slice(0, colon))
+        : credentials.slice(0, colon),
+      password: plainCredentials
+        ? safeDecodeURIComponent(credentials.slice(colon + 1))
+        : credentials.slice(colon + 1),
+    };
+    if (params.has("plugin")) {
+      const [plugin, ...options] = params.get("plugin").split(";");
+      result.plugin = plugin === "obfs-local" ? "obfs" : plugin;
+      result.pluginOpts = {};
+      for (const option of options) {
+        const equal = option.indexOf("=");
+        const key = equal < 0 ? option : option.slice(0, equal);
+        result.pluginOpts[
+          key === "obfs" ? "mode" : key === "obfs-host" ? "host" : key
+        ] = equal < 0 ? true : option.slice(equal + 1);
       }
-    } catch {
-      // base64 解码失败，继续尝试其他格式
+      if (result.plugin === "v2ray-plugin")
+        result.pluginOpts.mode ||= "websocket";
     }
-
-    // 尝试格式2: base64(method:password)@server:port
-    const atIndex = prefixRemoved.indexOf('@');
-    if (atIndex !== -1) {
-      const [server, port] = prefixRemoved.substring(atIndex + 1).split(':');
-      const methodPassBase64 = prefixRemoved.substring(0, atIndex);
-
-      try {
-        const decoded = safeBase64Decode(methodPassBase64);
-        let method, password;
-        if (decoded.startsWith('ss:')) {
-          const parts = decoded.substring(3).split(':');
-          method = parts[0];
-          password = parts.slice(1).join(':');
-        } else {
-          const parts = decoded.split(':');
-          method = parts[0];
-          password = parts.slice(1).join(':');
-        }
-
-        if (method && password) {
-          return { name, server, port, method, password };
-        }
-      } catch {
-        // ignore
-      }
-    }
-
-    return null;
+    return result;
   }
 
   /**
@@ -92,33 +80,31 @@ class SSProtocol extends BaseProtocol {
     const format = targetFormat.toLowerCase();
 
     // 如果 node 是从 Clash YAML 解析的（有 server/port 等 Clash 字段），使用 convertFromClash
-    if (format === 'universal' && node.server && node.port && node.password) {
+    if (format === "universal" && node.server && node.port && node.password) {
       return this.convertFromClash(node);
     }
 
     // Shadowsocks 协议支持 universal（原始 ss:// 链接）、surge、clash 三种格式
-    if (format === 'shadowsocks' || format === 'universal') {
-      // 返回原始 ss:// 链接
-      const auth = Buffer.from(`${node.method}:${node.password}@${node.server}:${node.port}`).toString('base64');
-      let link = `ss://${auth}`;
-      if (node.name) {
-        link += `#${encodeURIComponent(node.name)}`;
-      }
-      return link;
-    }
-
-    if (format === 'surge') {
+    if (format === "shadowsocks" || format === "universal")
+      return this.convertFromClash(node);
+    if (format === "surge") {
       return `${node.name} = ss, ${node.server}, ${node.port}, encrypt-method=${node.method}, password=${node.password}`;
     }
 
-    if (format === 'clash') {
+    if (format === "clash") {
       return {
         name: node.name,
-        type: 'ss',
+        type: "ss",
         server: node.server,
         port: node.port,
         cipher: node.method,
-        password: node.password
+        password: node.password,
+        ...(node.plugin
+          ? {
+              plugin: node.plugin,
+              "plugin-opts": node.pluginOpts || node["plugin-opts"] || {},
+            }
+          : {}),
       };
     }
 
@@ -131,9 +117,31 @@ class SSProtocol extends BaseProtocol {
    * @returns {string|null} 通用格式字符串
    */
   convertFromClash(proxy) {
-    const { name, server, port, cipher = 'aes-256-gcm', password } = proxy;
-    const auth = Buffer.from(`${cipher}:${password}@${server}:${port}`).toString('base64');
-    let link = `ss://${auth}`;
+    const { name, server, port, password } = proxy;
+    const cipher = proxy.cipher || proxy.method || "aes-256-gcm";
+    const auth = Buffer.from(`${cipher}:${password}`).toString("base64");
+    const host = server.includes(":")
+      ? `[${server.replace(/^\[|\]$/g, "")}]`
+      : server;
+    let link = `ss://${auth}@${host}:${port}`;
+    if (proxy.plugin) {
+      const options = proxy.pluginOpts || proxy["plugin-opts"] || {};
+      const plugin = [
+        proxy.plugin === "obfs" ? "obfs-local" : proxy.plugin,
+        ...Object.entries(options).map(([key, value]) => {
+          const option =
+            proxy.plugin === "obfs"
+              ? key === "mode"
+                ? "obfs"
+                : key === "host"
+                  ? "obfs-host"
+                  : key
+              : key;
+          return value === true ? option : `${option}=${value}`;
+        }),
+      ].join(";");
+      link += "/?plugin=" + encodeURIComponent(plugin);
+    }
     if (name) {
       link += `#${encodeURIComponent(name)}`;
     }
@@ -154,36 +162,9 @@ class SSProtocol extends BaseProtocol {
     // 格式: name = ss, server, port, cipher, password
     // 或: name = ss, server, port, encrypt-method=xxx, password=xxx
 
-    let cipher, password;
-
-    // 检查是否包含键值对（有 = 号）
-    const hasKeyValue = rest.some(item => item.includes('='));
-
-    if (hasKeyValue) {
-      const keyValuePairs = {};
-      for (const item of rest) {
-        const eqIndex = item.indexOf('=');
-        if (eqIndex !== -1) {
-          const key = item.substring(0, eqIndex).trim();
-          const value = item.substring(eqIndex + 1).trim();
-          if (key) {
-            keyValuePairs[key] = value;
-          }
-        }
-      }
-      cipher = keyValuePairs['encrypt-method'] || keyValuePairs['cipher'];
-      password = keyValuePairs['password'];
-    } else {
-      // 直接值格式: cipher, password
-      if (rest.length >= 2) {
-        cipher = rest[0];
-        password = rest[1];
-      } else {
-        cipher = params[3];
-        password = params[4];
-      }
-    }
-
+    const { values, positional } = surgeParameters(rest);
+    const cipher = values["encrypt-method"] || values.cipher || positional[0];
+    const password = values.password || (positional[0] === rest[0] ? rest[1] : undefined);
     if (!cipher || !password) {
       return null;
     }
@@ -193,7 +174,7 @@ class SSProtocol extends BaseProtocol {
       server,
       port: parseInt(port),
       cipher,
-      password
+      password,
     };
 
     return this.convertFromClash(proxyConfig);
@@ -211,10 +192,15 @@ class SSProtocol extends BaseProtocol {
       server: parts[2],
       port: parts[3],
       cipher: parts[4],
-      password: parts[5]
+      password: parts[5],
     };
 
-    if (!proxyConfig.server || !proxyConfig.port || !proxyConfig.cipher || !proxyConfig.password) {
+    if (
+      !proxyConfig.server ||
+      !proxyConfig.port ||
+      !proxyConfig.cipher ||
+      !proxyConfig.password
+    ) {
       return null;
     }
 

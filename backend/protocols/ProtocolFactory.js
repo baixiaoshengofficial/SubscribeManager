@@ -1,15 +1,16 @@
 // 协议工厂类 - 管理所有协议实例和提供统一接口
-const SSProtocol = require('./SSProtocol');
-const VMessProtocol = require('./VMessProtocol');
-const TrojanProtocol = require('./TrojanProtocol');
-const SOCKSProtocol = require('./SOCKSProtocol');
-const Hysteria2Protocol = require('./Hysteria2Protocol');
-const TUICProtocol = require('./TUICProtocol');
-const VLESSProtocol = require('./VLESSProtocol');
-const AnyTLSProtocol = require('./AnyTLSProtocol');
+const SSProtocol = require("./SSProtocol");
+const VMessProtocol = require("./VMessProtocol");
+const TrojanProtocol = require("./TrojanProtocol");
+const SOCKSProtocol = require("./SOCKSProtocol");
+const Hysteria2Protocol = require("./Hysteria2Protocol");
+const TUICProtocol = require("./TUICProtocol");
+const VLESSProtocol = require("./VLESSProtocol");
+const AnyTLSProtocol = require("./AnyTLSProtocol");
 
 // 使用统一常量
-const { NODE_TYPES } = require('../utils/constants');
+const { NODE_TYPES } = require("../utils/constants");
+const { normalizeScheme } = require("./uri");
 
 class ProtocolFactory {
   constructor() {
@@ -22,14 +23,16 @@ class ProtocolFactory {
       new Hysteria2Protocol(),
       new TUICProtocol(),
       new VLESSProtocol(),
-      new AnyTLSProtocol()
+      new AnyTLSProtocol(),
     ];
-    
+
     // 建立前缀到协议的映射
     this.protocolMap = new Map();
-    this.protocols.forEach(protocol => {
-      const prefixes = Array.isArray(protocol.prefix) ? protocol.prefix : [protocol.prefix];
-      prefixes.forEach(prefix => {
+    this.protocols.forEach((protocol) => {
+      const prefixes = Array.isArray(protocol.prefix)
+        ? protocol.prefix
+        : [protocol.prefix];
+      prefixes.forEach((prefix) => {
         this.protocolMap.set(prefix, protocol);
       });
     });
@@ -37,7 +40,8 @@ class ProtocolFactory {
 
   // 解析节点链接 - 使用多态
   parseNode(nodeLink) {
-    if (!nodeLink) return null;
+    if (!nodeLink || typeof nodeLink !== "string") return null;
+    nodeLink = normalizeScheme(nodeLink);
 
     // Snell 协议需要特殊处理，但不在此处过滤
     // 让 ClientProcessor 来决定如何处理 Snell
@@ -49,9 +53,19 @@ class ProtocolFactory {
     // 使用多态调用具体的解析逻辑
     const nodeData = protocol.parse(nodeLink);
     if (nodeData) {
+      if (
+        typeof nodeData.server !== "string" ||
+        !Number.isInteger(nodeData.port) ||
+        nodeData.port < 1 ||
+        nodeData.port > 65535
+      )
+        return null;
+      nodeData.server = nodeData.server.replace(/^\[|\]$/g, "");
       return {
         ...nodeData,
-        type: Array.isArray(protocol.prefix) ? protocol.prefix[0] : protocol.prefix
+        type: Array.isArray(protocol.prefix)
+          ? protocol.prefix[0]
+          : protocol.prefix,
       };
     }
 
@@ -79,10 +93,10 @@ class ProtocolFactory {
 
   // 获取支持的协议列表
   getSupportedProtocols() {
-    return this.protocols.map(protocol => ({
+    return this.protocols.map((protocol) => ({
       name: protocol.constructor.name,
       prefix: protocol.prefix,
-      type: protocol.getProtocolType()
+      type: protocol.getProtocolType(),
     }));
   }
 
@@ -104,5 +118,5 @@ function getProtocolFactory() {
 
 module.exports = {
   ProtocolFactory,
-  getProtocolFactory
+  getProtocolFactory,
 };

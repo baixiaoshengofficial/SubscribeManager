@@ -1,0 +1,74 @@
+[
+  {
+    "type": "URL-REGEX",
+    "value": "^https?:\\/\\/www\\.amazon\\.com\\/(Amazon-Video|gp\\/video)\\/",
+    "target": "🌍 国外媒体",
+    "options": [],
+    "enabled": true,
+    "unsupported": true,
+    "id": "baixiaosheng-44430"
+  },
+  {
+    "type": "URL-REGEX",
+    "value": "(Subject|HELO|SMTP)",
+    "target": "🎯 全球直连",
+    "options": [],
+    "enabled": true,
+    "unsupported": true,
+    "id": "baixiaosheng-53133"
+  },
+  {
+    "type": "URL-REGEX",
+    "value": "(api|ps|sv|offnavi|newvector|ulog.imap|newloc)(.map|).(baidu|n.shifen).com",
+    "target": "🎯 全球直连",
+    "options": [],
+    "enabled": true,
+    "unsupported": true,
+    "id": "baixiaosheng-53134"
+  },
+  {
+    "type": "URL-REGEX",
+    "value": "(.+.|^)(360|so|qihoo|360safe|qhimg|360totalsecurity|yunpan).(cn|com)",
+    "target": "🎯 全球直连",
+    "options": [],
+    "enabled": true,
+    "unsupported": true,
+    "id": "baixiaosheng-53135"
+  },
+  {
+    "type": "URL-REGEX",
+    "value": "(.+.)?(torrent|announce.php?passkey=|tracker|BitTorrent|bt_key|ed2k|find_node|get_peers|info_hash|magnet:|peer_id=|xunlei)(..+)?",
+    "target": "🎯 全球直连",
+    "options": [],
+    "enabled": true,
+    "unsupported": true,
+    "id": "baixiaosheng-53136"
+  },
+  {
+    "type": "URL-REGEX",
+    "value": "(.?)(xunlei|sandai|Thunder|XLLiveUD)(.)",
+    "target": "🎯 全球直连",
+    "options": [],
+    "enabled": true,
+    "unsupported": true,
+    "id": "baixiaosheng-53137"
+  },
+  {
+    "type": "URL-REGEX",
+    "value": "(.+\\.|^)(360|so)\\.(cn|com)",
+    "target": "🎯 全球直连",
+    "options": [],
+    "enabled": true,
+    "unsupported": true,
+    "id": "baixiaosheng-53139"
+  },
+  {
+    "type": "URL-REGEX",
+    "value": "assets\\d+\\.xboxlive\\.(com|cn)",
+    "target": "🎯 全球直连",
+    "options": [],
+    "enabled": true,
+    "unsupported": true,
+    "id": "baixiaosheng-53142"
+  }
+]

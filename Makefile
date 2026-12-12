@@ -13,6 +13,7 @@ BACKEND_PORT ?= $(shell grep -E '^BACKEND_PORT=' .env 2>/dev/null | head -1 | cu
 FRONTEND_PORT ?= $(shell grep -E '^FRONTEND_PORT=' .env 2>/dev/null | head -1 | cut -d '=' -f 2 | tr -d '\r')
 
 .PHONY: help dev install backend-dev frontend-dev frontend-build test test-frontend test-e2e check clean up buildup down logs build push github-release release update-changelog bump-patch bump-minor bump-major
+.PHONY: agent-artifacts
 
 help: ## 显示帮助
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -124,6 +125,9 @@ frontend-dev: ## 仅启动前端
 
 frontend-build: ## 构建前端产物到 frontend/dist
 	cd frontend && npm run build
+
+agent-artifacts: ## 同步独立 Agent 仓库的已发布构建
+	sh config/fetch-agent-artifacts.sh
 
 test: ## 运行后端测试
 	cd backend && npm test

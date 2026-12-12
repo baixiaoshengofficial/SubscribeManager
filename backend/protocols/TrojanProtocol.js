@@ -1,19 +1,21 @@
-const BaseProtocol = require('./BaseProtocol');
-const { safeDecodeURIComponent } = require('../utils/helpers');
+const { surgeParameters, surgeTransport } = require("./surgeParameters");
+const { uriHost, enabledFlag } = require("./uri");
+const BaseProtocol = require("./BaseProtocol");
+const { safeDecodeURIComponent } = require("../utils/helpers");
 
 class TrojanProtocol extends BaseProtocol {
   constructor() {
     super({
-      prefix: 'trojan://',
+      prefix: "trojan://",
       defaults: {
-        name: '未命名节点',
-        network: 'tcp'
+        name: "未命名节点",
+        network: "tcp",
       },
       transformers: {
-        name: (name) => name ? decodeURIComponent(name) : '未命名节点',
+        name: (name) => (name ? decodeURIComponent(name) : "未命名节点"),
         port: (port) => parseInt(port),
-        sni: (sni, elements) => sni || elements.server
-      }
+        sni: (sni, elements) => sni || elements.server,
+      },
     });
   }
 
@@ -22,19 +24,20 @@ class TrojanProtocol extends BaseProtocol {
     if (!url.hostname || !url.port || !url.username) return null;
 
     const params = new URLSearchParams(url.search);
-    
+
     return {
       name: url.hash ? url.hash.substring(1) : null,
       server: url.hostname,
       port: url.port,
-      password: url.username,
-      network: params.get('type') || 'tcp',
-      path: params.get('path'),
-      host: params.get('host'),
-      sni: params.get('sni'),
-      alpn: params.get('alpn'),
-      fingerprint: params.get('fp'),
-      allowInsecure: params.get('allowInsecure') || params.get('allow_insecure')
+      password: safeDecodeURIComponent(url.username),
+      network: params.get("type") || "tcp",
+      path: params.get("path"),
+      host: params.get("host"),
+      sni: params.get("sni"),
+      alpn: params.get("alpn"),
+      fingerprint: params.get("fp"),
+      allowInsecure:
+        params.get("allowInsecure") || params.get("allow_insecure"),
     };
   }
 
@@ -48,62 +51,66 @@ class TrojanProtocol extends BaseProtocol {
     const format = targetFormat.toLowerCase();
 
     // 从 Clash YAML 转换为通用格式链接
-    if (format === 'universal') {
+    if (format === "universal") {
       return this.convertFromClash(node);
     }
 
-    if (format === 'surge') {
+    if (format === "surge") {
       const parts = [
         `${node.name} = trojan`,
         node.server,
         node.port,
         `password=${node.password}`,
-        'tls=true',
+        "tls=true",
         `sni=${node.sni}`,
-        'skip-cert-verify=true',
-        'tfo=false'
+        `skip-cert-verify=${enabledFlag(node.allowInsecure)}`,
+        "tfo=false",
       ];
 
       if (node.alpn) {
-        parts.push(`alpn=${node.alpn.replace(/,/g, ':')}`);
+        parts.push(`alpn=${node.alpn.replace(/,/g, ":")}`);
       }
 
-      if (node.network === 'ws') {
-        parts.push('ws=true');
+      if (node.network === "ws") {
+        parts.push("ws=true");
         if (node.path) {
           parts.push(`ws-path=${safeDecodeURIComponent(node.path)}`);
         }
         parts.push(`ws-headers=Host:${node.host || node.server}`);
       }
 
-      return parts.join(', ');
+      return parts.join(", ");
     }
 
-    if (format === 'clash') {
+    if (format === "clash") {
       const clashNode = {
         name: node.name,
-        type: 'trojan',
+        type: "trojan",
         server: node.server,
         port: node.port,
         password: node.password,
         udp: true,
-        'skip-cert-verify': node.allowInsecure === '1' || node.allowInsecure === 'true'
+        "skip-cert-verify": enabledFlag(node.allowInsecure),
       };
 
-      if (node.network === 'ws') {
-        clashNode.network = 'ws';
+      if (node.network === "ws") {
+        clashNode.network = "ws";
         if (node.path || node.host) {
-          clashNode['ws-opts'] = {};
-          if (node.path) clashNode['ws-opts'].path = safeDecodeURIComponent(node.path);
+          clashNode["ws-opts"] = {};
+          if (node.path)
+            clashNode["ws-opts"].path = safeDecodeURIComponent(node.path);
           if (node.host) {
-            clashNode['ws-opts'].headers = { Host: safeDecodeURIComponent(node.host) };
+            clashNode["ws-opts"].headers = {
+              Host: safeDecodeURIComponent(node.host),
+            };
           }
         }
       }
 
       if (node.sni) clashNode.sni = safeDecodeURIComponent(node.sni);
-      if (node.alpn) clashNode.alpn = node.alpn.split(',').map(value => value.trim());
-      if (node.fingerprint) clashNode['client-fingerprint'] = node.fingerprint;
+      if (node.alpn)
+        clashNode.alpn = node.alpn.split(",").map((value) => value.trim());
+      if (node.fingerprint) clashNode["client-fingerprint"] = node.fingerprint;
       return clashNode;
     }
 
@@ -117,32 +124,48 @@ class TrojanProtocol extends BaseProtocol {
    * @returns {string|null} 通用格式字符串
    */
   convertFromClash(proxy) {
-    const { name, server, port, password, 'skip-cert-verify': skipCertVerify, sni, network, 'ws-opts': wsOpts, 'grpc-opts': grpcOpts, udp, fingerprint, 'client-fingerprint': clientFingerprint, alpn, 'allowInsecure': allowInsecure } = proxy;
+    const {
+      name,
+      server,
+      port,
+      password,
+      "skip-cert-verify": skipCertVerify,
+      sni,
+      network,
+      "ws-opts": wsOpts,
+      "grpc-opts": grpcOpts,
+      udp,
+      fingerprint,
+      "client-fingerprint": clientFingerprint,
+      alpn,
+      allowInsecure: allowInsecure,
+    } = proxy;
 
     let params = new URLSearchParams();
 
-    if (network) params.set('type', network);
-    if (wsOpts?.path) params.set('path', wsOpts.path);
-    if (wsOpts?.headers?.Host) params.set('host', wsOpts.headers.Host);
-    if (grpcOpts?.['grpc-service-name']) params.set('serviceName', grpcOpts['grpc-service-name']);
-    if (sni) params.set('sni', sni);
+    if (network) params.set("type", network);
+    if (wsOpts?.path) params.set("path", wsOpts.path);
+    if (wsOpts?.headers?.Host) params.set("host", wsOpts.headers.Host);
+    if (grpcOpts?.["grpc-service-name"])
+      params.set("serviceName", grpcOpts["grpc-service-name"]);
+    if (sni) params.set("sni", sni);
 
     // 处理证书验证
-    if (skipCertVerify || allowInsecure) {
-      params.set('allowInsecure', '1');
+    if (enabledFlag(skipCertVerify) || enabledFlag(allowInsecure)) {
+      params.set("allowInsecure", "1");
     }
 
     // 处理 UDP 参数
-    if (udp !== undefined) params.set('udp', udp.toString());
+    if (udp !== undefined) params.set("udp", udp.toString());
 
     // 处理指纹参数
-    if (clientFingerprint) params.set('fp', clientFingerprint);
-    if (fingerprint) params.set('fp', fingerprint);
+    if (clientFingerprint) params.set("fp", clientFingerprint);
+    if (fingerprint) params.set("fp", fingerprint);
 
     // 处理 ALPN 参数
-    if (alpn) params.set('alpn', Array.isArray(alpn) ? alpn.join(',') : alpn);
+    if (alpn) params.set("alpn", Array.isArray(alpn) ? alpn.join(",") : alpn);
 
-    const link = `trojan://${password}@${server}:${port}?${params.toString()}`;
+    const link = `trojan://${encodeURIComponent(password)}@${uriHost(server)}:${port}?${params.toString()}`;
     return name ? `${link}#${encodeURIComponent(name)}` : link;
   }
 
@@ -157,25 +180,14 @@ class TrojanProtocol extends BaseProtocol {
 
     if (!server || !port) return null;
 
-    // 解析键值对参数
-    const keyValuePairs = rest.join(',').split(',').reduce((acc, item) => {
-      const eqIndex = item.indexOf('=');
-      if (eqIndex !== -1) {
-        const key = item.substring(0, eqIndex).trim();
-        const value = item.substring(eqIndex + 1).trim();
-        if (key) {
-          acc[key] = value;
-        }
-      }
-      return acc;
-    }, {});
+    const { values: keyValuePairs, positional } = surgeParameters(rest);
 
     // 支持两种格式：
     // 1. name = trojan, server, port, password, sni
     // 2. name = trojan, server, port, password=xxx, sni=xxx
 
-    const password = keyValuePairs['password'] || params[3];
-    const sni = keyValuePairs['sni'] || params[4];
+    const password = keyValuePairs["password"] || positional[0];
+    const sni = keyValuePairs["sni"] || positional[1];
 
     if (!password) {
       return null;
@@ -186,7 +198,8 @@ class TrojanProtocol extends BaseProtocol {
       server,
       port: parseInt(port),
       password,
-      sni
+      sni,
+      ...surgeTransport(keyValuePairs),
     };
 
     return this.convertFromClash(proxyConfig);
@@ -203,7 +216,7 @@ class TrojanProtocol extends BaseProtocol {
       name,
       server: parts[2],
       port: parts[3],
-      password: parts[4]
+      password: parts[4],
     };
 
     if (!proxyConfig.server || !proxyConfig.port || !proxyConfig.password) {

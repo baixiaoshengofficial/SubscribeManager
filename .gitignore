@@ -2,6 +2,7 @@
 /backend/node_modules
 /frontend/node_modules
 /frontend/dist
+/artifacts/agent
 /frontend/playwright-report
 /frontend/test-results
 

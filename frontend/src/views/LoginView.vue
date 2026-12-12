@@ -2,9 +2,7 @@
   <div class="login-page">
     <div class="login-card">
       <div class="login-header">
-        <div class="logo">
-          <el-icon><Box /></el-icon>
-        </div>
+        <img class="logo" :src="brandMark" width="56" height="56" alt="" />
         <h1 class="login-title">{{ t('login.title') }}</h1>
         <p class="login-subtitle">{{ t('login.subtitle') }}</p>
       </div>
@@ -62,7 +60,8 @@ import { reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { ElMessage } from 'element-plus';
 import { User, Lock } from '@element-plus/icons-vue';
-import { api } from '../api/client';
+import brandMark from '../assets/brand-mark.png';
+import { sessionApi as api } from "../api/session";
 import { loadRememberedCredentials, saveRememberedCredentials, clearRememberedCredentials } from '../utils/rememberedCredentials';
 
 const { t } = useI18n();

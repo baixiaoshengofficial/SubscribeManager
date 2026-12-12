@@ -1,9 +1,19 @@
 server {
     listen ${FRONTEND_PORT};
     server_name _;
+    client_max_body_size 12m;
 
     root /usr/share/nginx/html;
     index index.html;
+
+    location = /api/latency-device/socket {
+        proxy_pass ${BACKEND_UPSTREAM};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_read_timeout 60s;
+    }
 
     location /api/ {
         proxy_pass ${BACKEND_UPSTREAM};
@@ -22,7 +32,7 @@ server {
 
     # 订阅输出：与管理页同域，反代到后端 /:path、/:path/clash 等
     # 须先 try_files，避免 / → /index.html 被当成订阅 path
-    location ~ ^/(?!api(?:/|$)|version(?:/|$)|assets(?:/|$))[^/]+(?:/(?:v2ray|surge|clash|shadowsocks|nodes))?$ {
+    location ~ ^/(?!api(?:/|$)|version(?:/|$)|assets(?:/|$))[^/]+(?:/[a-zA-Z0-9_-]+)?$ {
         try_files $uri @subscription_backend;
     }
 

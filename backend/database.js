@@ -5,6 +5,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const logger = require('./utils/logger');
 
+const { createBaseTables, createFeatureTables, createOutputCache } = require('./storage/schema');
+const { migrateSubscriptionColumns, migrateWorkspaceData, migrateNodeSpeedResults } = require('./storage/migrations');
+
 let db;
 
 async function initializeDatabase() {
@@ -20,87 +23,13 @@ async function initializeDatabase() {
     driver: sqlite3.Database
   });
 
-  await createTables();
+  await createBaseTables(db);
+  await migrateSubscriptionColumns(db);
+  await createFeatureTables(db);
+  await migrateWorkspaceData(db);
+  await createOutputCache(db);
+  await migrateNodeSpeedResults(db);
   return db;
-}
-
-async function createTables() {
-  await db.exec(`
-    CREATE TABLE IF NOT EXISTS subscriptions (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      name TEXT NOT NULL,
-      path TEXT UNIQUE NOT NULL,
-      subconvert_url TEXT,
-      custom_template TEXT,
-      use_default_template BOOLEAN DEFAULT 0,
-      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-    );
-
-    CREATE TABLE IF NOT EXISTS nodes (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      subscription_id INTEGER NOT NULL,
-      name TEXT NOT NULL,
-      original_link TEXT NOT NULL,
-      type TEXT,
-      source_name TEXT,
-      source_url TEXT,
-      node_order INTEGER DEFAULT 0,
-      enabled BOOLEAN DEFAULT 1,
-      FOREIGN KEY (subscription_id) REFERENCES subscriptions(id) ON DELETE CASCADE
-    );
-
-    CREATE TABLE IF NOT EXISTS sessions (
-      session_id TEXT PRIMARY KEY,
-      username TEXT NOT NULL,
-      expires_at INTEGER NOT NULL
-    );
-  `);
-
-  // Add new columns if they don't exist (for existing databases)
-  try {
-    await db.exec(`ALTER TABLE subscriptions ADD COLUMN subconvert_url TEXT`);
-  } catch {
-    // Column already exists
-  }
-
-  // Migration: rename subconvert_api to subconvert_url (for existing databases)
-  try {
-    // Check if old column exists
-    const columns = await db.all(`PRAGMA table_info(subscriptions)`);
-    const hasOldColumn = columns.some(col => col.name === 'subconvert_api');
-    const hasNewColumn = columns.some(col => col.name === 'subconvert_url');
-
-    if (hasOldColumn && hasNewColumn) {
-      // Migrate data from old column to new column
-      await db.exec(`UPDATE subscriptions SET subconvert_url = subconvert_api WHERE subconvert_url IS NULL AND subconvert_api IS NOT NULL`);
-    }
-  } catch (error) {
-    logger.warn('Subscription column migration failed', { message: error.message });
-  }
-
-  try {
-    await db.exec(`ALTER TABLE subscriptions ADD COLUMN custom_template TEXT`);
-  } catch {
-    // Column already exists
-  }
-
-  try {
-    await db.exec(`ALTER TABLE subscriptions ADD COLUMN use_default_template BOOLEAN DEFAULT 0`);
-  } catch {
-    // Column already exists
-  }
-
-  try {
-    await db.exec(`ALTER TABLE nodes ADD COLUMN source_name TEXT`);
-  } catch {
-    // Column already exists
-  }
-
-  try {
-    await db.exec(`ALTER TABLE nodes ADD COLUMN source_url TEXT`);
-  } catch {
-    // Column already exists
-  }
 }
 
 function getDB() {

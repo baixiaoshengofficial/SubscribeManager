@@ -1,52 +1,38 @@
 const nodeService = require('../services/nodeService');
-const { dbRun, withTransaction } = require('../utils/database/operations');
-const { 
-  extractNodeName, 
-  setNodeName,
-  tryDecodeNodeContent, 
-  cleanNodeLink, 
-  isValidNodeLink, 
-  getNodeType,
-  NODE_TYPES, 
-  safeBase64Decode 
-} = require('../utils');
+const { dbRun, withTransaction, NodeRepository, SubscriptionRepository } = require('../utils/database/operations');
+const { extractNodeName, setNodeName, tryDecodeNodeContent, cleanNodeLink, getNodeType } =
+  require('../utils/validators/nodeParser');
 const ApiError = require('../utils/ApiError');
-const BaseService = require('../services/baseService');
-const { NodeRepository } = require('../utils/database/operations');
 
-// Mock dependencies
 jest.mock('../utils/database/operations');
-jest.mock('../utils', () => ({
-  extractNodeName: jest.fn((link) => link.split('#')[1] || 'Test Node'),
-  setNodeName: jest.fn((link, name) => `${link.split('#')[0]}#${encodeURIComponent(name)}`),
-  tryDecodeNodeContent: jest.fn((link) => link),
-  cleanNodeLink: jest.fn((link) => link),
-  isValidNodeLink: jest.fn(() => true),
-  getNodeType: jest.fn(() => 'ss'),
-  NODE_TYPES: {
-    VMESS: 'vmess://',
-    SS: 'ss://',
-    VLESS: 'vless://',
-    TROJAN: 'trojan://',
-    HYSTERIA2: 'hysteria2://',
-    TUIC: 'tuic://',
-    SNELL: 'snell,'
-  },
-  safeBase64Decode: jest.fn((str) => str)
+jest.mock('../protocols/ProtocolFactory', () => ({
+  getProtocolFactory: () => ({ parseNode: link => /^(ss|vmess|vless):/.test(link) ? {} : null }),
 }));
-
+jest.mock('../utils/validators/nodeParser', () => ({
+  extractNodeName: jest.fn(link => link.split('#')[1] || 'Test Node'),
+  setNodeName: jest.fn((link, name) => `${link.split('#')[0]}#${encodeURIComponent(name)}`),
+  tryDecodeNodeContent: jest.fn(link => link),
+  cleanNodeLink: jest.fn(link => link),
+  getNodeType: jest.fn(() => 'ss'),
+}));
+jest.mock('../utils/helpers', () => ({
+  ...jest.requireActual('../utils/helpers'),
+  safeBase64Decode: jest.fn(str => str),
+}));
 jest.mock('../utils/ApiError');
-jest.mock('../services/baseService');
 
 describe('NodeService', () => {
-  let mockBaseService;
-
   beforeEach(() => {
     jest.clearAllMocks();
-    mockBaseService = {
-      getSubscriptionIdByPath: jest.fn().mockResolvedValue(1)
-    };
-    BaseService.mockImplementation(() => mockBaseService);
+    withTransaction.mockImplementation(callback => callback({
+      get: async sql => {
+        if (sql.includes("FROM node_groups")) return { id: 8 };
+        if (sql.includes("MAX(node_order)")) return { next: 0 };
+        if (sql.includes("SELECT name, group_id")) return { name: "Old", group_id: 8 };
+      },
+      run: dbRun,
+    }));
+    SubscriptionRepository.findByPath.mockResolvedValue([{ id: 1 }]);
     NodeRepository.findBySubscriptionPath = jest.fn();
     NodeRepository.create = jest.fn();
   });
@@ -90,20 +76,19 @@ describe('NodeService', () => {
       const content = 'ss://server:port';
       const order = 123;
 
-      mockBaseService.getSubscriptionIdByPath.mockResolvedValue(1);
       NodeRepository.create.mockResolvedValue();
 
       await nodeService.createNode(subscriptionPath, name, content, order);
 
-      expect(mockBaseService.getSubscriptionIdByPath).toHaveBeenCalledWith(subscriptionPath);
+      expect(SubscriptionRepository.findByPath).toHaveBeenCalledWith(subscriptionPath);
       expect(cleanNodeLink).toHaveBeenCalledWith(content);
       expect(tryDecodeNodeContent).toHaveBeenCalledWith(content);
-      expect(isValidNodeLink).toHaveBeenCalledWith(content);
-      expect(extractNodeName).toHaveBeenCalledWith(content);
+      expect(setNodeName).toHaveBeenCalledWith(content, name);
       expect(NodeRepository.create).toHaveBeenCalledWith({
         subscriptionId: 1,
+        groupId: 8,
         name: name,
-        originalLink: content,
+        originalLink: content + '#Test%20Node',
         nodeOrder: order,
         type: 'ss'
       });
@@ -114,15 +99,15 @@ describe('NodeService', () => {
       const name = 'Test Node';
       const content = 'vmess://server';
 
-      mockBaseService.getSubscriptionIdByPath.mockResolvedValue(1);
       NodeRepository.create.mockResolvedValue();
 
       await nodeService.createNode(subscriptionPath, name, content);
 
       expect(NodeRepository.create).toHaveBeenCalledWith({
         subscriptionId: 1,
+        groupId: 8,
         name: name,
-        originalLink: content,
+        originalLink: content + '#Test%20Node',
         nodeOrder: 0,
         type: 'ss'
       });
@@ -144,9 +129,6 @@ describe('NodeService', () => {
       const name = 'Test Node';
       const content = 'invalid-link';
       
-      mockBaseService.getSubscriptionIdByPath.mockResolvedValue(1);
-      const { isValidNodeLink } = require('../utils');
-      isValidNodeLink.mockReturnValue(false);
       const MockedApiError = ApiError;
       MockedApiError.mockImplementation((code, message) => new Error(message));
 
@@ -159,8 +141,6 @@ describe('NodeService', () => {
       const name = null;
       const content = 'ss://server:port#MyNode';
       
-      mockBaseService.getSubscriptionIdByPath.mockResolvedValue(1);
-      const { extractNodeName } = require('../utils');
       extractNodeName.mockReturnValue('MyNode');
       NodeRepository.create.mockResolvedValue();
 
@@ -168,6 +148,7 @@ describe('NodeService', () => {
 
       expect(NodeRepository.create).toHaveBeenCalledWith({
         subscriptionId: 1,
+        groupId: 8,
         name: 'MyNode',
         originalLink: content,
         nodeOrder: 0,
@@ -182,15 +163,14 @@ describe('NodeService', () => {
       const nodeId = 123;
       const content = 'vmess://updated-server';
       
-      mockBaseService.getSubscriptionIdByPath.mockResolvedValue(1);
-      dbRun.mockResolvedValue();
+      dbRun.mockResolvedValue({ changes: 1 });
 
       await nodeService.updateNode(subscriptionPath, nodeId, content);
 
-      expect(mockBaseService.getSubscriptionIdByPath).toHaveBeenCalledWith(subscriptionPath);
+      expect(SubscriptionRepository.findByPath).toHaveBeenCalledWith(subscriptionPath);
       expect(dbRun).toHaveBeenCalledWith(
-        'UPDATE nodes SET original_link = ?, name = ?, type = ? WHERE id = ? AND subscription_id = ?',
-        [content, expect.any(String), 'ss', nodeId, 1]
+        'UPDATE nodes SET original_link = ?, name = ?, type = ?, group_id = ? WHERE id = ? AND subscription_id = ?',
+        [content, expect.any(String), 'ss', 8, nodeId, 1]
       );
     });
 
@@ -211,19 +191,17 @@ describe('NodeService', () => {
       const content = 'base64content';
       const decodedContent = 'vmess://decoded-server';
       
-      mockBaseService.getSubscriptionIdByPath.mockResolvedValue(1);
-      const { tryDecodeNodeContent, extractNodeName, getNodeType } = require('../utils');
       tryDecodeNodeContent.mockReturnValue(decodedContent);
       extractNodeName.mockReturnValue('DecodedNode');
       getNodeType.mockReturnValue('vmess');
-      dbRun.mockResolvedValue();
+      dbRun.mockResolvedValue({ changes: 1 });
 
       await nodeService.updateNode(subscriptionPath, nodeId, content);
 
       expect(tryDecodeNodeContent).toHaveBeenCalledWith(content);
       expect(dbRun).toHaveBeenCalledWith(
-        'UPDATE nodes SET original_link = ?, name = ?, type = ? WHERE id = ? AND subscription_id = ?',
-        [decodedContent, 'DecodedNode', 'vmess', nodeId, 1]
+        'UPDATE nodes SET original_link = ?, name = ?, type = ?, group_id = ? WHERE id = ? AND subscription_id = ?',
+        [decodedContent, 'DecodedNode', 'vmess', 8, nodeId, 1]
       );
     });
 
@@ -234,38 +212,33 @@ describe('NodeService', () => {
       const customName = 'New Node';
       const renamedLink = 'vless://uuid@server:443#New%20Node';
 
-      mockBaseService.getSubscriptionIdByPath.mockResolvedValue(1);
       tryDecodeNodeContent.mockImplementation((link) => link);
       cleanNodeLink.mockImplementation((link) => link);
       getNodeType.mockReturnValue('ss');
       setNodeName.mockReturnValue(renamedLink);
       extractNodeName.mockReturnValue(customName);
-      dbRun.mockResolvedValue();
+      dbRun.mockResolvedValue({ changes: 1 });
 
       await nodeService.updateNode(subscriptionPath, nodeId, content, customName);
 
       expect(setNodeName).toHaveBeenCalledWith(content, customName);
       expect(dbRun).toHaveBeenCalledWith(
-        'UPDATE nodes SET original_link = ?, name = ?, type = ? WHERE id = ? AND subscription_id = ?',
-        [renamedLink, customName, 'ss', nodeId, 1]
+        'UPDATE nodes SET original_link = ?, name = ?, type = ?, group_id = ? WHERE id = ? AND subscription_id = ?',
+        [renamedLink, customName, 'ss', 8, nodeId, 1]
       );
     });
 
-    it('should continue when decoded content is unchanged', async () => {
+    it('rejects invalid decoded content before writing', async () => {
       const subscriptionPath = 'test-subscription';
       const nodeId = 123;
       const content = 'invalid-base64';
       
-      mockBaseService.getSubscriptionIdByPath.mockResolvedValue(1);
-      const { tryDecodeNodeContent, getNodeType } = require('../utils');
       tryDecodeNodeContent.mockReturnValue(content);
       getNodeType.mockReturnValue('ss');
-      dbRun.mockResolvedValue();
+      dbRun.mockResolvedValue({ changes: 1 });
 
-      await nodeService.updateNode(subscriptionPath, nodeId, content);
-
-      expect(tryDecodeNodeContent).toHaveBeenCalledWith(content);
-      expect(dbRun).toHaveBeenCalled();
+      await expect(nodeService.updateNode(subscriptionPath, nodeId, content)).rejects.toThrow('nodes.unsupported_format');
+      expect(dbRun).not.toHaveBeenCalled();
     });
   });
 
@@ -274,16 +247,12 @@ describe('NodeService', () => {
       const subscriptionPath = 'test-subscription';
       const nodeId = 123;
       
-      mockBaseService.getSubscriptionIdByPath.mockResolvedValue(1);
-      dbRun.mockResolvedValue();
+      NodeRepository.remove.mockResolvedValue({ changes: 1 });
 
       await nodeService.deleteNode(subscriptionPath, nodeId);
 
-      expect(mockBaseService.getSubscriptionIdByPath).toHaveBeenCalledWith(subscriptionPath);
-      expect(dbRun).toHaveBeenCalledWith(
-        'DELETE FROM nodes WHERE id = ? AND subscription_id = ?',
-        [nodeId, 1]
-      );
+      expect(SubscriptionRepository.findByPath).toHaveBeenCalledWith(subscriptionPath);
+      expect(NodeRepository.remove).toHaveBeenCalledWith(1, [nodeId]);
     });
 
     it('should handle database errors', async () => {
@@ -291,8 +260,7 @@ describe('NodeService', () => {
       const nodeId = 123;
       const error = new Error('Delete failed');
       
-      mockBaseService.getSubscriptionIdByPath.mockResolvedValue(1);
-      dbRun.mockRejectedValue(error);
+      NodeRepository.remove.mockRejectedValue(error);
 
       await expect(nodeService.deleteNode(subscriptionPath, nodeId))
         .rejects.toThrow(error);
@@ -305,14 +273,13 @@ describe('NodeService', () => {
       const nodeId = 123;
       const enabled = true;
       
-      mockBaseService.getSubscriptionIdByPath.mockResolvedValue(1);
-      dbRun.mockResolvedValue();
+      dbRun.mockResolvedValue({ changes: 1 });
 
       await nodeService.toggleNode(subscriptionPath, nodeId, enabled);
 
-      expect(mockBaseService.getSubscriptionIdByPath).toHaveBeenCalledWith(subscriptionPath);
+      expect(SubscriptionRepository.findByPath).toHaveBeenCalledWith(subscriptionPath);
       expect(dbRun).toHaveBeenCalledWith(
-        'UPDATE nodes SET enabled = ? WHERE id = ? AND subscription_id = ?',
+        'UPDATE nodes SET enabled = ? WHERE id = ? AND subscription_id = ? AND source_excluded = 0 AND source_missing = 0',
         [1, nodeId, 1]
       );
     });
@@ -322,13 +289,12 @@ describe('NodeService', () => {
       const nodeId = 123;
       const enabled = false;
       
-      mockBaseService.getSubscriptionIdByPath.mockResolvedValue(1);
-      dbRun.mockResolvedValue();
+      dbRun.mockResolvedValue({ changes: 1 });
 
       await nodeService.toggleNode(subscriptionPath, nodeId, enabled);
 
       expect(dbRun).toHaveBeenCalledWith(
-        'UPDATE nodes SET enabled = ? WHERE id = ? AND subscription_id = ?',
+        'UPDATE nodes SET enabled = ? WHERE id = ? AND subscription_id = ? AND source_excluded = 0 AND source_missing = 0',
         [0, nodeId, 1]
       );
     });
@@ -350,7 +316,6 @@ describe('NodeService', () => {
       const enabled = true;
       const error = new Error('Update failed');
       
-      mockBaseService.getSubscriptionIdByPath.mockResolvedValue(1);
       dbRun.mockRejectedValue(error);
 
       await expect(nodeService.toggleNode(subscriptionPath, nodeId, enabled))
@@ -366,22 +331,13 @@ describe('NodeService', () => {
         { id: 2, order: 1 },
         { id: 3, order: 2 }
       ];
-      const mockDb = { run: jest.fn() };
-      
-      mockBaseService.getSubscriptionIdByPath.mockResolvedValue(1);
-      withTransaction.mockImplementation(async (callback) => {
-        await callback(mockDb);
-      });
+      NodeRepository.reorder.mockResolvedValue({ changes: orders.length });
 
       await nodeService.reorderNodes(subscriptionPath, orders);
 
-      expect(mockBaseService.getSubscriptionIdByPath).toHaveBeenCalledWith(subscriptionPath);
+      expect(SubscriptionRepository.findByPath).toHaveBeenCalledWith(subscriptionPath);
       expect(withTransaction).toHaveBeenCalled();
-      expect(mockDb.run).toHaveBeenCalledTimes(3);
-      expect(mockDb.run).toHaveBeenCalledWith(
-        'UPDATE nodes SET node_order = ? WHERE id = ? AND subscription_id = ?',
-        [0, 1, 1]
-      );
+      expect(NodeRepository.reorder).toHaveBeenCalledWith(1, orders);
     });
 
     it('should throw error for empty orders array', async () => {
@@ -409,7 +365,6 @@ describe('NodeService', () => {
       const orders = [{ id: 1, order: 0 }];
       const error = new Error('Transaction failed');
       
-      mockBaseService.getSubscriptionIdByPath.mockResolvedValue(1);
       withTransaction.mockRejectedValue(error);
 
       await expect(nodeService.reorderNodes(subscriptionPath, orders))

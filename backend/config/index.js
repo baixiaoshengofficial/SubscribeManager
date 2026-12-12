@@ -7,6 +7,7 @@ const { BACKEND_PORT } = require('../../config/ports.cjs');
 const config = {
   // Server configuration
   port: BACKEND_PORT,
+  host: process.env.BIND_HOST || '0.0.0.0',
   nodeEnv: process.env.NODE_ENV || 'development',
 
   // Session configuration

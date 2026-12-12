@@ -1,39 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import {
-  buildNodeCardItems,
-  getSourceRowspan,
-  groupNodesBySource
-} from '../src/utils/nodeGrouping';
+import { buildNodeGroups } from '../src/utils/nodeLayout';
 
+const sources = [{ id: 1, name: 'Airport' }, { id: 2, name: 'Airport' }];
 const nodes = [
-  { id: 1, name: 'A1', source_name: 'Airport A' },
-  { id: 2, name: 'B1', source_name: 'Airport B' },
-  { id: 3, name: 'A2', source_name: 'Airport A' },
-  { id: 4, name: 'Manual' }
+  { id: 1, name: 'A1', source_id: 1 },
+  { id: 2, name: 'B1', source_id: 2 },
+  { id: 3, name: 'A2', source_id: 1 },
+  { id: 4, name: 'Manual' },
 ];
 
-describe('node grouping', () => {
-  it('groups nodes by provider while preserving source and node order', () => {
-    expect(groupNodesBySource(nodes, 'Ungrouped')).toEqual([
-      { source: 'Airport A', nodes: [nodes[0], nodes[2]] },
-      { source: 'Airport B', nodes: [nodes[1]] },
-      { source: 'Ungrouped', nodes: [nodes[3]] }
-    ]);
+describe('source groups', () => {
+  it('keeps same-name sources separate and preserves node order', () => {
+    const groups = buildNodeGroups({ sources, nodes }, [], 'source', '');
+    expect(groups.map(group => group.nodes.map(node => node.id))).toEqual([[1, 3], [2], [4]]);
   });
 
-  it('adds group headings only in grouped card mode', () => {
-    const groupedItems = buildNodeCardItems(nodes, true, 'Ungrouped');
-    expect(groupedItems.filter((item) => item.kind === 'group')).toEqual([
-      { kind: 'group', source: 'Airport A', count: 2 },
-      { kind: 'group', source: 'Airport B', count: 1 },
-      { kind: 'group', source: 'Ungrouped', count: 1 }
-    ]);
-    expect(buildNodeCardItems(nodes, false, 'Ungrouped')).toHaveLength(4);
+  it('keeps empty sources accessible for refresh and hides them when searching nodes', () => {
+    const data = { sources, nodes: [nodes[0]] };
+    expect(buildNodeGroups(data, [], 'source', '')).toHaveLength(2);
+    expect(buildNodeGroups(data, [], 'source', 'a1').map(group => group.id)).toEqual(['source:1']);
   });
 
-  it('calculates merged source cells for grouped table rows', () => {
-    const groupedNodes = groupNodesBySource(nodes, 'Ungrouped').flatMap((group) => group.nodes);
-    expect(groupedNodes.map((_, index) => getSourceRowspan(groupedNodes, index, 'Ungrouped')))
-      .toEqual([2, 0, 1, 1]);
+  it('includes a chain exactly once without adding an extra persisted group', () => {
+    const chain = { id: 'route', name: 'A1 → B1', autoName: false };
+    const groups = buildNodeGroups({ sources, nodes }, [chain], 'source', '');
+    expect(groups.flatMap(group => group.chains.map(item => item.id))).toEqual(['route']);
+    expect(groups.at(-1).id).toBe('manual');
   });
 });

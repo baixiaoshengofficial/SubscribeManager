@@ -1,0 +1,43 @@
+/* Touch geometry and shared mobile chrome. Workspace geometry stays separate. */
+@media (max-width: 768px) {
+  html { scrollbar-gutter: auto; }
+  .header-inner { flex-direction: column; align-items: stretch; gap: 10px; min-height: 0; padding: 12px max(16px, env(safe-area-inset-right)) 12px max(16px, env(safe-area-inset-left)); }
+  .brand { width: 100%; gap: 10px; }
+  .brand-text { font-size: 17px; overflow-wrap: anywhere; }
+  .brand-icon { width: 32px; height: 32px; }
+  .header-utilities { width: 100%; margin: 0; gap: 8px; }
+  .header-utilities > .el-dropdown { flex: 1; min-width: 0; }
+  .header-utilities .util-btn { flex: 0 0 44px; width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; margin: 0; }
+  .header-utilities .util-label { display: none; }
+  .header-utilities > .el-dropdown .util-btn { flex: 1 1 auto; width: 100%; justify-content: flex-start; padding: 0 12px; }
+  .header-utilities > .el-dropdown .util-btn > span { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; }
+  .header-utilities > .el-dropdown .util-label { display: inline; font-size: 14px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .header-utilities .el-icon.caret { margin-left: auto; }
+  .app-main { padding: 16px max(16px, env(safe-area-inset-right)) max(32px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+  .el-button, .el-button--small, .el-button.is-text, .el-button.is-link { height: auto; min-height: 44px; padding: 10px 14px; font-size: 14px; line-height: 1.5; }
+  .el-button + .el-button { margin-left: 0; }
+  .el-input, .el-select, .el-input-number { --el-component-size: 44px; --el-component-size-small: 44px; --el-font-size-base: 16px; min-width: 0; }
+  .el-input__wrapper, .el-select__wrapper, .el-select--small .el-select__wrapper { min-height: 44px; }
+  .el-input__inner, .el-select__input, .el-textarea__inner { font-size: 16px; }
+  .el-select__wrapper, .el-select__placeholder { font-size: 15px; }
+  .el-select__tags-text, .el-tag { max-width: 100%; }
+  .el-form-item__label { font-size: 14px; line-height: 1.6; }
+  .el-checkbox { height: auto; min-height: 44px; margin-right: 12px; }
+  .el-checkbox__label { font-size: 14px; white-space: normal; line-height: 1.65; }
+  .el-checkbox__inner { width: 18px; height: 18px; }
+  .el-switch { min-height: 44px; }
+  .el-switch__core { flex-shrink: 0; }
+  .el-radio-group { flex-wrap: wrap; row-gap: 8px; max-width: 100%; }
+  .el-radio-button__inner { min-height: 44px; padding: 13px 12px; font-size: 14px; }
+  .el-dialog { display: flex; flex-direction: column; width: calc(100% - 32px) !important; max-width: calc(100vw - 32px) !important; max-height: calc(100dvh - 32px); margin: 16px auto !important; }
+  .el-dialog__header { flex-shrink: 0; padding: 16px 52px 16px 16px; }
+  .el-dialog__title { font-size: 17px; line-height: 1.5; overflow-wrap: anywhere; }
+  .el-dialog__body { min-height: 0; padding: 20px 16px; overflow-y: auto; overflow-x: hidden; }
+  .el-dialog__footer { flex-shrink: 0; display: flex; flex-wrap: wrap; gap: 10px; padding: 16px; }
+  .el-dialog__footer > .el-button { flex: 1; min-width: 0; margin: 0; white-space: normal; }
+  .el-message-box { max-width: calc(100vw - 32px); }
+  .el-select__popper, .el-select-dropdown { max-width: calc(100vw - 32px); }
+  .el-select-dropdown__item, .el-dropdown-menu__item { height: auto; min-height: 44px; padding: 10px 16px; font-size: 14px; line-height: 1.6; white-space: normal; overflow-wrap: anywhere; }
+  .login-page { min-height: auto; padding: 24px 0; }
+  .login-card { padding: 28px 24px; }
+}

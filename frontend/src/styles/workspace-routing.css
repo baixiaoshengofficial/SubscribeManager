@@ -1,0 +1,137 @@
+/* Routing is one continuous page: defaults, optional exceptions, then use. */
+.ws-routing {
+  display: grid;
+  gap: 20px;
+}
+.ws-routing-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.ws-routing-heading h2 {
+  margin: 0;
+}
+.ws-routing-heading .el-button {
+  min-height: 44px;
+}
+.ws-routing > .ws-setting-card {
+  margin: 0;
+}
+.ws-routing-card-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 22px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.ws-routing-card-heading .el-button {
+  flex-shrink: 0;
+}
+.ws-routing h3 {
+  font-size: 16px;
+}
+.ws-routing h4 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.5;
+}
+.ws-routing p {
+  line-height: 1.8;
+}
+.ws-routing .ws-hint {
+  margin: 6px 0 0;
+}
+
+
+.ws-routing-picker {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 48px);
+  margin: 24px auto !important;
+}
+.ws-routing-picker .el-dialog__body {
+  min-height: 0;
+  overflow-y: auto;
+}
+.ws-routing-picker .ws-library {
+  margin-top: 20px;
+}
+.ws-routing-picker .ws-template-card {
+  padding: 20px;
+}
+
+.ws-autosave {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.ws-autosave > .el-icon { color: var(--success); font-size: 16px; }
+.ws-subscription-address {
+  display: block;
+  overflow-wrap: anywhere;
+  line-height: 1.8;
+  margin: 12px 0;
+}
+
+.ws-address-origin {
+  display: block;
+  margin: 0 0 8px;
+  max-width: 100%;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.ws-output-buttons {
+  display: flex;
+  gap: 10px;
+}
+.ws-output-buttons .el-button {
+  margin: 0;
+}
+.ws-subscription-output {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 48px);
+  margin: 24px auto !important;
+}
+.ws-subscription-output .el-dialog__header,
+.ws-subscription-output .el-dialog__footer {
+  flex-shrink: 0;
+}
+.ws-subscription-output .el-dialog__body {
+  min-height: 0;
+  overflow-y: auto;
+}
+.ws-subscription-output .ws-config {
+  margin: 16px 0 0;
+  max-height: 48vh;
+}
+.ws-export-summary {
+  margin: 0 0 20px;
+  padding: 14px 16px;
+  background: var(--light-bg);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  font-size: 14px;
+  line-height: 1.7;
+}
+.ws-export-summary > div {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 12px;
+}
+.ws-export-summary > div + div { margin-top: 8px; }
+.ws-export-summary dt { color: var(--text-secondary); }
+.ws-export-summary dd { margin: 0; overflow-wrap: anywhere; color: var(--text-primary); }
+.ws-export-url-label { display: block; margin-bottom: 8px; font-size: 14px; color: var(--text-primary); }
+.ws-output-message {
+  margin: 12px 0;
+  line-height: 1.8;
+  font-size: 14px;
+  color: var(--text-secondary);
+}

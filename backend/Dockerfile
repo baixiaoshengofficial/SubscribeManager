@@ -12,6 +12,7 @@ RUN NODE_OPTIONS="$NODE_BUILD_OPTIONS" npm ci --omit=dev
 COPY backend/ ./
 COPY config ../config
 COPY version.json ../version.json
+RUN /app/config/fetch-agent-artifacts.sh
 
 VOLUME ["/app/backend/data"]
 CMD ["node", "index.js"]
